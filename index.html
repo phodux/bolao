@@ -1,0 +1,680 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#124a34">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Bolão">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<title>Bolão</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;700;800&family=IBM+Plex+Mono:wght@500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: o caderninho do bolão — direto, conferido, sem enfeite.
+   IDEA: o comprovante térmico da lotérica, passado a limpo.
+   PICTURE: as dezenas como bolinhas; as acertadas acendem na cor da modalidade.
+   COLOUR and TYPE: papel claro, faixa verde-escura, ouro só para prêmio; Archivo + IBM Plex Mono nas dezenas.
+   LAYOUT: uma coluna de celular; resumo no topo, abas Conferência / Bilhetes, botão fixo de novo bilhete. */
+:root{color-scheme:light dark;
+  --bg:light-dark(#f4f1e8,#0e1713);--paper:light-dark(#fffdf7,#17231d);--ink:light-dark(#16211b,#ebe7db);
+  --mute:light-dark(#5d675f,#9fa99f);--line:light-dark(#d9d3c2,#2c3a32);--band:#124a34;--bandInk:#f4f1e8;
+  --gold:#e6aa28;--goldInk:#3a2700;--warn:light-dark(#b3261e,#ff8a80);--ok:light-dark(#1d7a4a,#7fd6a4)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Archivo,system-ui,sans-serif;overflow-x:clip;padding-bottom:calc(96px + env(safe-area-inset-bottom))}
+button,input,select{font:inherit;color:inherit}
+.wrap{max-width:720px;margin:0 auto;padding:0 16px}
+header{background:var(--band);color:var(--bandInk);padding:calc(18px + env(safe-area-inset-top)) 0 0}
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px}
+h1{font-size:22px;font-weight:800;margin:0;letter-spacing:-.01em}
+.sum{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:18px 0 16px}
+.sum div{border-top:1px solid rgba(244,241,232,.25);padding-top:8px}
+.sum b{display:block;font-size:clamp(20px,5.6vw,30px);font-weight:800;line-height:1.1;white-space:nowrap}
+.sum span{font-size:13px;opacity:.8}
+.sum .hot b{color:var(--gold)}
+.tabs{display:flex;gap:4px}
+.tabs button{flex:1;background:none;border:0;color:var(--bandInk);opacity:.7;padding:12px 8px 14px;font-weight:700;border-bottom:3px solid transparent;min-height:44px;cursor:pointer}
+.tabs button[aria-selected=true]{opacity:1;border-color:var(--gold)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:var(--paper);font-weight:700;cursor:pointer;text-decoration:none;color:var(--ink)}
+.btn.pri{background:var(--band);color:var(--bandInk);border-color:var(--band)}
+.btn.wa{background:#1f7a4d;color:#fff;border-color:#1f7a4d}
+.btn.sm{min-height:36px;padding:0 12px;font-size:14px}
+.btn.ghost{background:transparent;border-color:rgba(244,241,232,.4);color:var(--bandInk)}
+.btn:focus-visible,.tabs button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.btn[disabled]{opacity:.5}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:16px 0 8px}
+.bar .grow{flex:1}
+.status{font-size:14px;color:var(--mute);margin:8px 0}
+.card{background:var(--paper);border:1px solid var(--line);border-radius:14px;margin:14px 0;overflow:hidden}
+.ch{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;padding:14px 16px 10px;border-left:6px solid var(--mc,var(--band))}
+.ch h3{margin:0;font-size:18px;font-weight:800}
+.ch .meta{color:var(--mute);font-size:14px}
+.ch .tag{margin-left:auto;font-size:13px;font-weight:700;padding:2px 10px;border-radius:99px;background:var(--gold);color:var(--goldInk);white-space:nowrap}
+.ch .tag.off{background:transparent;color:var(--mute);border:1px solid var(--line)}
+.sec{padding:10px 16px;border-top:1px dashed var(--line)}
+.sec h4{margin:0 0 6px;font-size:14px;color:var(--mute);font-weight:600}
+.balls{display:flex;flex-wrap:wrap;gap:5px}
+.b{font:600 14px/1 "IBM Plex Mono",ui-monospace,monospace;width:32px;height:32px;border-radius:50%;display:inline-grid;place-items:center;border:1.5px solid var(--line);flex:none}
+.b.d{background:var(--mc);border-color:var(--mc);color:#fff}
+.b.h{background:var(--mc);border-color:var(--mc);color:#fff;box-shadow:0 0 0 2px var(--paper),0 0 0 4px var(--mc)}
+.b.t{border-radius:8px}
+.game{display:grid;grid-template-columns:22px minmax(0,1fr) auto;gap:8px;align-items:start;padding:6px 0}
+.game .l{font:600 14px/32px "IBM Plex Mono",monospace;color:var(--mute)}
+.game .r{font-size:14px;text-align:right;line-height:1.25;padding-top:4px;white-space:nowrap}
+.game .r b{display:block}
+.game .r .pz{color:var(--ok);font-weight:800}
+.foot{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 16px 14px;border-top:1px dashed var(--line)}
+.foot .tot{margin-right:auto;font-weight:800}
+.foot .tot small{display:block;font-weight:500;color:var(--mute);font-size:13px}
+.empty{text-align:center;color:var(--mute);padding:48px 16px}
+.empty p{margin:0 0 16px}
+.prog{height:6px;border-radius:9px;background:var(--line);overflow:hidden;margin-top:6px}
+.prog i{display:block;height:100%;background:var(--mc,var(--band))}
+.fab{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(18px + env(safe-area-inset-bottom));box-shadow:0 8px 24px rgba(0,0,0,.25);min-height:52px;padding:0 26px;border-radius:99px;font-size:17px;z-index:5}
+/* sheet */
+.ov{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;z-index:10;align-items:flex-end;justify-content:center}
+.ov.on{display:flex}
+.sheet{background:var(--bg);width:100%;max-width:720px;max-height:92vh;overflow:auto;border-radius:18px 18px 0 0;padding:18px 16px calc(20px + env(safe-area-inset-bottom))}
+.sheet h2{margin:0 0 12px;font-size:22px;font-weight:800}
+.choices{display:grid;gap:10px}
+.choices .btn{min-height:56px;font-size:17px}
+label.f{display:block;font-size:14px;color:var(--mute);margin:12px 0 4px;font-weight:600}
+input.i,select.i{width:100%;min-height:44px;padding:8px 12px;border-radius:10px;border:1px solid var(--line);background:var(--paper);font-size:16px}
+input.num{font-family:"IBM Plex Mono",monospace;letter-spacing:.02em}
+.row2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.gr{display:grid;grid-template-columns:24px minmax(0,1fr) 44px;gap:6px;align-items:center;margin:6px 0}
+.gr .l{font:600 15px "IBM Plex Mono",monospace;color:var(--mute)}
+.gr .x{min-height:44px;border:0;background:none;color:var(--mute);font-size:22px;cursor:pointer}
+.chk{font-size:13px;margin:-2px 0 4px 30px}
+.chk.bad{color:var(--warn)}.chk.good{color:var(--ok)}
+.note{font-size:14px;color:var(--mute);background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:10px 0}
+.note.warn{color:var(--warn);border-color:currentColor}
+.note ul{margin:6px 0;padding-left:20px}
+.thumb{max-height:160px;max-width:100%;border-radius:10px;display:block;margin:6px 0}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chips button{min-height:36px;padding:0 14px;border-radius:99px;border:1px solid var(--line);background:var(--paper);cursor:pointer;font-size:14px;font-weight:600}
+.chips button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+textarea.i{width:100%;min-height:120px;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--paper);font:13px/1.4 "IBM Plex Mono",monospace}
+details.more{margin:28px 0;color:var(--mute);font-size:14px}
+details.more summary{cursor:pointer;min-height:44px;display:flex;align-items:center}
+.spin{display:inline-block;width:16px;height:16px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:r .8s linear infinite}
+@keyframes r{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.spin{animation:none}}
+[hidden]{display:none!important}
+@media(max-width:400px){.b{width:29px;height:29px;font-size:13px}.sum span{font-size:12px}}
+.gn.dv{border-color:#d49b00;background:#fff6dc}
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <div class="top"><h1>Bolão</h1><button class="btn ghost sm" id="upd">Atualizar resultados</button></div>
+    <div class="sum">
+      <div class="hot"><b id="sGanho">R$ 0,00</b><span>ganho no total</span></div>
+      <div><b id="sResg">R$ 0,00</b><span id="sResgL">a resgatar</span></div>
+      <div><b id="sAtivos">0</b><span id="sAtivosL">bilhetes ainda valendo</span></div>
+    </div>
+    <div class="tabs" role="tablist">
+      <button role="tab" id="tConf" aria-selected="true">Conferência</button>
+      <button role="tab" id="tBil" aria-selected="false">Bilhetes</button>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+  <p class="status" id="status" aria-live="polite"></p>
+  <div id="alerta"></div>
+  <section id="vConf">
+    <div class="bar">
+      <div class="chips grow" id="filt">
+        <button aria-pressed="true" data-f="all">Todos</button>
+        <button aria-pressed="false" data-f="win">Só premiados</button>
+      </div>
+      <button class="btn wa sm" id="shareAll">Resumo no WhatsApp</button>
+    </div>
+    <div id="confList"></div>
+  </section>
+  <section id="vBil" hidden>
+    <div id="bilList"></div>
+    <details class="more">
+      <summary>Como o app lê as fotos</summary>
+      <p>A leitura acontece no próprio celular, sem internet e sem custo: o QR code dá os concursos e o código do bilhete, e um leitor de texto aberto (PaddleOCR) lê as dezenas. Na primeira foto o app baixa o leitor (cerca de 40 MB, uma vez só); depois funciona até offline. Ele pode errar uma ou outra dezena; os jogos em amarelo pedem uma conferida.</p>
+    </details>
+    <details class="more">
+      <summary>Cópia de segurança dos bilhetes</summary>
+      <p>Os bilhetes ficam salvos só neste celular. Copie o texto abaixo e guarde (num e-mail para você, por exemplo). Para restaurar, cole e toque em Restaurar.</p>
+      <div class="bar"><button class="btn sm" id="bkCopy">Copiar cópia de segurança</button><button class="btn sm" id="bkLoad">Restaurar do texto colado</button></div>
+      <textarea class="i" id="bkTxt" aria-label="Cópia de segurança"></textarea>
+    </details>
+  </section>
+</main>
+
+<button class="btn pri fab" id="novo">+ Novo bilhete</button>
+
+<div class="ov" id="ov" role="dialog" aria-modal="true" aria-labelledby="shT">
+  <div class="sheet" id="sheet"></div>
+</div>
+<input type="file" accept="image/*" capture="environment" id="fCam" hidden>
+<input type="file" accept="image/*" id="fGal" hidden>
+
+<script src="leitor.js"></script>
+<script>
+{
+/* ---------- modalidades ---------- */
+const MODS = {
+  megasena:      {nome:'Mega-Sena',    cor:'#1f8f5f', k:6,  min:1, max:60, sz:[6,20]},
+  lotofacil:     {nome:'Lotofácil',    cor:'#8e1f8a', k:15, min:1, max:25, sz:[15,20]},
+  quina:         {nome:'Quina',        cor:'#3b2c99', k:5,  min:1, max:80, sz:[5,15]},
+  duplasena:     {nome:'Dupla Sena',   cor:'#b0232f', k:6,  min:1, max:50, sz:[6,15]},
+  timemania:     {nome:'Timemania',    cor:'#2c8c2c', k:10, min:1, max:80, sz:[10,10], extra:'Time do Coração'},
+  diadesorte:    {nome:'Dia de Sorte', cor:'#b8741a', k:7,  min:1, max:31, sz:[7,15],  extra:'Mês de Sorte'},
+  maismilionaria:{nome:'+Milionária',  cor:'#2e3a8c', k:6,  min:1, max:50, sz:[6,12],  trevos:true},
+  lotomania:     {nome:'Lotomania',    cor:'#d9700b', k:50, min:0, max:99, sz:[50,50]},
+};
+const API = 'https://servicebus2.caixa.gov.br/portaldeloterias/api/';
+const PRAZO = 90;
+
+/* ---------- utilidades ---------- */
+const $ = s => document.querySelector(s);
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const p2 = n => String(n).padStart(2,'0');
+const brl = v => v.toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
+const norm = s => String(s||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toUpperCase().replace(/\s+/g,' ').trim();
+const parseBR = s => { const m = /(\d{2})\/(\d{2})\/(\d{4})/.exec(s||''); return m ? new Date(+m[3], +m[2]-1, +m[1]) : null; };
+const fmtD = d => d ? p2(d.getDate())+'/'+p2(d.getMonth()+1)+'/'+d.getFullYear() : '';
+const addDays = (d,n) => { const x = new Date(d); x.setDate(x.getDate()+n); return x; };
+const today = () => { const d = new Date(); return new Date(d.getFullYear(), d.getMonth(), d.getDate()); };
+const C = (n,k) => { if (k<0||k>n) return 0; let r=1; for (let i=1;i<=k;i++) r = r*(n-k+i)/i; return Math.round(r); };
+const uid = () => Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+/* ---------- dados ---------- */
+const LS = 'bolao.v1';
+let S;
+function load(){
+  let s = null;
+  try { s = JSON.parse(localStorage.getItem(LS)); } catch(e) {}
+  if (!s || !Array.isArray(s.tickets)) {
+    s = {tickets: [], res:{}, latest:{}, resg:{}, proMap:{'8':'lotofacil'}};
+  }
+  s.res ||= {}; s.latest ||= {}; s.resg ||= {}; s.proMap ||= {'8':'lotofacil'};
+  return s;
+}
+function save(){ try { localStorage.setItem(LS, JSON.stringify(S)); } catch(e) { setStatus('Não foi possível salvar neste navegador.'); } }
+S = load();
+
+/* ---------- conferência ---------- */
+function faixas(res){
+  return (res.rateio||[]).map(f => {
+    const d = f.desc || ''; const m = /^(\d+)\s*acerto/i.exec(d);
+    let tr = null; if (/2 trevos/i.test(d)) tr=[2]; else if (/1 ou nenhum/i.test(d)) tr=[0,1]; else if (/1 trevo/i.test(d)) tr=[1];
+    return {faixa:f.faixa, desc:d, ac: m ? +m[1] : null, tr, valor:+f.valor||0};
+  }).sort((a,b) => a.faixa-b.faixa);
+}
+function conferir(mod, jogo, res){
+  const M = MODS[mod], fx = faixas(res), nfx = fx.filter(f => f.ac!=null);
+  const draws = [res.dez]; if (res.dez2 && res.dez2.length) draws.push(res.dez2);
+  const per = Math.ceil(nfx.length / draws.length);
+  const out = {draws:[], premios:[], total:0};
+  let tDist = [{t:null, w:1}], tHits = [];
+  if (M.trevos) {
+    const ts = new Set(res.trevos||[]), t = jogo.trevos||[]; tHits = t.filter(x => ts.has(x));
+    const th = tHits.length, tn = t.length;
+    tDist = [{t:2,w:C(th,2)},{t:1,w:th*(tn-th)},{t:0,w:C(tn-th,2)}];
+  }
+  draws.forEach((d, i) => {
+    const s = new Set(d), hits = jogo.nums.filter(n => s.has(n)), h = hits.length, n = jogo.nums.length;
+    const myFx = draws.length > 1 ? nfx.slice(i*per, (i+1)*per) : nfx;
+    out.draws.push({hits, h});
+    for (let j = 0; j <= Math.min(h, M.k); j++) {
+      const w = C(h,j) * C(n-h, M.k-j); if (!w) continue;
+      for (const td of tDist) {
+        if (!td.w) continue;
+        const f = myFx.find(f => f.ac === j && (td.t == null || (f.tr && f.tr.includes(td.t))));
+        if (f) { const q = w*td.w; out.premios.push({desc:(draws.length>1 ? (i+1)+'º sorteio: ' : '')+f.desc, qtd:q, valor:f.valor}); out.total += q*f.valor; }
+      }
+    }
+  });
+  const sp = fx.find(f => f.ac == null && !f.tr);
+  if (sp && M.extra && jogo.extra && res.esp) {
+    const a = norm(res.esp).split('/'), b = norm(jogo.extra).split('/');
+    if (a[0].trim() === b[0].trim() && (!b[1] || !a[1] || a[1].trim() === b[1].trim())) { out.premios.push({desc:sp.desc, qtd:1, valor:sp.valor}); out.total += sp.valor; out.esp = true; }
+  }
+  out.tHits = tHits;
+  return out;
+}
+const key = (mod, c) => mod+':'+c;
+
+/* monta tudo que já foi sorteado, por concurso */
+function grupos(){
+  const g = {};
+  for (const t of S.tickets) for (let c = t.ini; c <= t.fim; c++) {
+    const r = S.res[key(t.mod,c)]; if (!r) continue;
+    const k = key(t.mod,c);
+    g[k] ||= {mod:t.mod, conc:c, res:r, itens:[], total:0};
+    const jogos = t.jogos.map(j => ({j, r:conferir(t.mod, j, r)}));
+    const tot = jogos.reduce((a,x) => a + x.r.total, 0);
+    g[k].itens.push({t, jogos, tot}); g[k].total += tot;
+  }
+  return Object.values(g).sort((a,b) => (parseBR(b.res.data) - parseBR(a.res.data)) || b.conc - a.conc);
+}
+function resumo(){
+  const gs = grupos(); let ganho = 0, aRes = 0, venc = null, vencidos = 0;
+  for (const g of gs) for (const it of g.itens) {
+    if (!it.tot) continue; ganho += it.tot;
+    const pr = addDays(parseBR(g.res.data), PRAZO);
+    if (S.resg[it.t.id+':'+g.conc]) continue;
+    if (pr < today()) { vencidos += it.tot; continue; }
+    aRes += it.tot; if (!venc || pr < venc) venc = pr;
+  }
+  const pend = S.tickets.filter(t => restam(t) !== 0).length;
+  return {gs, ganho, aRes, venc, vencidos, pend};
+}
+// quantos sorteios ainda faltam para o bilhete acabar (null se ainda não sei o último concurso)
+function restam(t){ const L = S.latest[t.mod]; return L ? Math.max(0, t.fim - Math.max(L.n, t.ini - 1)) : null; }
+const plural = (n, a, b) => n+' '+(n === 1 ? a : b);
+function pendentes(t){ let n = 0; for (let c = t.ini; c <= t.fim; c++) if (!S.res[key(t.mod,c)]) n++; return n; }
+
+/* ---------- busca na Caixa ---------- */
+async function api(mod, c){
+  const r = await fetch(API + mod + (c ? '/'+c : ''), {cache:'no-store'});
+  if (!r.ok) throw new Error('HTTP '+r.status);
+  return r.json();
+}
+function enxuto(d){
+  return {n:d.numero, data:d.dataApuracao, dez:(d.listaDezenas||[]).map(Number), dez2:(d.listaDezenasSegundoSorteio||[]).map(Number),
+    trevos:(d.trevosSorteados||[]).map(Number), esp:String(d.nomeTimeCoracaoMesSorte||'').replace(/[\u0000-\u001f]/g,'').replace(/\s+/g,' ').trim(), acum:!!d.acumulado,
+    rateio:(d.listaRateioPremio||[]).map(f => ({faixa:f.faixa, desc:f.descricaoFaixa, valor:f.valorPremio}))};
+}
+let busy = false;
+async function atualizar(){
+  if (busy) return; busy = true; $('#upd').disabled = true;
+  const mods = [...new Set(S.tickets.map(t => t.mod))]; let novos = 0, erros = 0;
+  try {
+    for (const mod of mods) {
+      setStatus('<span class="spin"></span> Buscando '+esc(MODS[mod].nome)+'…', true);
+      let L;
+      try { L = await api(mod); } catch(e) { erros++; continue; }
+      S.latest[mod] = {n:L.numero, prox:L.dataProximoConcurso, proxN:L.numeroConcursoProximo, em:Date.now()};
+      if (!S.res[key(mod,L.numero)]) { S.res[key(mod,L.numero)] = enxuto(L); novos++; }
+      const falta = new Set();
+      for (const t of S.tickets.filter(t => t.mod === mod)) for (let c = t.ini; c <= Math.min(t.fim, L.numero); c++) if (!S.res[key(mod,c)]) falta.add(c);
+      for (const c of [...falta].sort((a,b) => a-b)) {
+        setStatus('<span class="spin"></span> '+esc(MODS[mod].nome)+' — concurso '+c+'…', true);
+        try { S.res[key(mod,c)] = enxuto(await api(mod,c)); novos++; save(); } catch(e) { erros++; }
+        await sleep(120);
+      }
+    }
+    save();
+    setStatus(erros ? 'Alguns resultados não vieram (o site da Caixa às vezes falha). Toque em Atualizar de novo.' :
+      novos ? 'Resultados atualizados agora.' : 'Tudo em dia. Nenhum sorteio novo.');
+  } finally { busy = false; $('#upd').disabled = false; render(); }
+}
+function setStatus(h, html){ const el = $('#status'); if (html) el.innerHTML = h; else el.textContent = h; }
+
+/* ---------- desenho ---------- */
+let filtro = 'all', aba = 'conf';
+const ball = (n, cls) => '<span class="b '+(cls||'')+'">'+p2(n)+'</span>';
+function render(){
+  const R = resumo();
+  $('#sGanho').textContent = brl(R.ganho);
+  $('#sResg').textContent = brl(R.aRes);
+  $('#sResgL').textContent = R.venc ? 'a resgatar · vence '+fmtD(R.venc).slice(0,5) : (R.vencidos ? 'a resgatar (há prêmio vencido)' : 'a resgatar');
+  $('#sAtivos').textContent = R.pend;
+  $('#sAtivosL').textContent = R.pend === 1 ? 'bilhete ainda valendo' : 'bilhetes ainda valendo';
+  // aviso de bilhetes acabando / encerrados
+  const fim = S.tickets.map(t => ({t, r: restam(t)})).filter(x => x.r !== null && x.r <= 2 && (x.r > 0 || S.latest[x.t.mod].n - x.t.fim <= 3)).sort((a,b) => a.r - b.r); // encerrados só aparecem logo depois do fim
+  $('#alerta').innerHTML = fim.length ? '<div class="note warn"><b>Bilhetes acabando</b><ul>'+fim.map(x => '<li>'+esc(x.t.nome || MODS[x.t.mod].nome)+': '+
+    (x.r === 0 ? 'encerrado no concurso '+x.t.fim : 'falta'+(x.r>1?'m ':' ')+plural(x.r,'sorteio','sorteios')+' (último: '+x.t.fim+')')+'</li>').join('')+
+    '</ul>Para jogar de novo, abra a aba Bilhetes e toque em <b>Renovar</b>.</div>' : '';
+  $('#vConf').hidden = aba !== 'conf'; $('#vBil').hidden = aba !== 'bil';
+  $('#tConf').setAttribute('aria-selected', aba === 'conf'); $('#tBil').setAttribute('aria-selected', aba === 'bil');
+  for (const b of document.querySelectorAll('#filt button')) b.setAttribute('aria-pressed', b.dataset.f === filtro);
+  renderConf(R.gs); renderBil();
+}
+function renderConf(gs){
+  const el = $('#confList');
+  if (!S.tickets.length) { el.innerHTML = '<div class="empty"><p>Nenhum bilhete ainda.</p><p>Toque em <b>Novo bilhete</b> e fotografe o comprovante.</p></div>'; return; }
+  const list = filtro === 'win' ? gs.filter(g => g.total > 0) : gs;
+  if (!list.length) { el.innerHTML = '<div class="empty"><p>'+(gs.length ? 'Nenhum prêmio ainda nos concursos conferidos.' : 'Nenhum resultado carregado.')+'</p><button class="btn pri" data-a="upd">Buscar resultados</button></div>'; return; }
+  el.innerHTML = list.map(g => {
+    const M = MODS[g.mod], r = g.res, pr = addDays(parseBR(r.data), PRAZO);
+    const dz = (d, lab) => '<div class="sec"><h4>'+lab+'</h4><div class="balls">'+d.map(n => ball(n,'d')).join('')+
+      (lab.startsWith('Sorteadas') && r.trevos && r.trevos.length ? r.trevos.map(n => '<span class="b d t" title="trevo">'+n+'</span>').join('') : '')+'</div>'+
+      (lab.startsWith('Sorteadas') && r.esp ? '<div class="status">'+esc(M.extra||'')+': <b>'+esc(r.esp)+'</b></div>' : '')+'</div>';
+    const its = g.itens.map(it => '<div class="sec"><h4>'+esc(it.t.nome || 'Bilhete')+'</h4>'+
+      it.jogos.map((x,i) => {
+        const hs = new Set(x.r.draws.flatMap(d => d.hits)), th = new Set(x.r.tHits);
+        const best = x.r.draws.map(d => d.h).join(' / ');
+        return '<div class="game"><span class="l">'+String.fromCharCode(65+i)+'</span><div class="balls">'+
+          x.j.nums.map(n => ball(n, hs.has(n) ? 'h' : '')).join('')+
+          (x.j.trevos||[]).map(n => '<span class="b t '+(th.has(n)?'h':'')+'">'+n+'</span>').join('')+
+          '</div><div class="r"><b>'+best+' ac.</b>'+(x.r.total ? '<span class="pz">'+brl(x.r.total)+'</span>' : '')+'</div></div>';
+      }).join('')+'</div>').join('');
+    const resgK = g.itens.filter(it => it.tot).map(it => it.t.id+':'+g.conc);
+    const resgOk = resgK.length && resgK.every(k => S.resg[k]);
+    const venceu = pr < today();
+    return '<article class="card" style="--mc:'+M.cor+'"><div class="ch"><h3>'+esc(M.nome)+' '+g.conc+'</h3><span class="meta">'+esc(r.data)+(r.acum ? ' · acumulou' : '')+'</span>'+
+      (g.total ? '<span class="tag">'+brl(g.total)+'</span>' : '<span class="tag off">sem prêmio</span>')+'</div>'+
+      dz(r.dez, r.dez2.length ? 'Sorteadas — 1º sorteio' : 'Sorteadas')+(r.dez2.length ? dz(r.dez2,'2º sorteio') : '')+its+
+      '<div class="foot"><div class="tot">'+(g.total ? brl(g.total)+'<small>'+(resgOk ? 'resgatado' : venceu ? 'prazo de resgate vencido em '+fmtD(pr) : 'resgatar até '+fmtD(pr))+'</small>' : 'Nenhum prêmio')+'</div>'+
+      (g.total ? '<button class="btn sm" data-a="resg" data-k="'+esc(resgK.join(','))+'">'+(resgOk ? 'Desfazer resgate' : 'Marcar resgatado')+'</button>' : '')+
+      '<button class="btn wa sm" data-a="shareC" data-k="'+esc(key(g.mod,g.conc))+'">WhatsApp</button></div></article>';
+  }).join('');
+}
+function renderBil(){
+  const el = $('#bilList');
+  if (!S.tickets.length) { el.innerHTML = '<div class="empty"><p>Nenhum bilhete cadastrado.</p></div>'; return; }
+  const gs = grupos(), ganhoT = {};
+  for (const g of gs) for (const it of g.itens) ganhoT[it.t.id] = (ganhoT[it.t.id]||0) + it.tot;
+  el.innerHTML = [...S.tickets].sort((a,b) => b.criado - a.criado).map(t => {
+    const M = MODS[t.mod], n = t.fim - t.ini + 1, feitos = n - pendentes(t), L = S.latest[t.mod];
+    const falta = n - feitos;
+    const r = restam(t);
+    const sit = r === null ? 'aguardando a primeira atualização' :
+      r === 0 ? '<b>Encerrado</b> — '+(falta ? feitos+' de '+n+' conferidos' : 'todos os '+n+' concursos conferidos') :
+      '<b>Falta'+(r>1?'m ':' ')+plural(r,'sorteio','sorteios')+'</b> (até o concurso '+t.fim+')'+(L && L.prox ? ' · próximo em '+esc(L.prox) : '')+' · '+feitos+' de '+n+' conferidos';
+    return '<article class="card" style="--mc:'+M.cor+'"><div class="ch"><h3>'+esc(t.nome || M.nome)+'</h3><span class="meta">'+esc(M.nome)+' · '+(t.ini === t.fim ? 'concurso '+t.ini : t.ini+' a '+t.fim)+'</span>'+
+      (ganhoT[t.id] ? '<span class="tag">'+brl(ganhoT[t.id])+'</span>' : '')+'</div>'+
+      '<div class="sec">'+t.jogos.map((j,i) => '<div class="game"><span class="l">'+String.fromCharCode(65+i)+'</span><div class="balls">'+
+        j.nums.map(x => ball(x)).join('')+(j.trevos||[]).map(x => '<span class="b t">'+x+'</span>').join('')+'</div><div class="r">'+(j.extra ? esc(j.extra) : '')+'</div></div>').join('')+
+      '<div class="status">'+sit+'</div><div class="prog"><i style="width:'+Math.round(feitos/n*100)+'%"></i></div></div>'+
+      '<div class="foot"><div class="tot">'+(t.valor ? brl(t.valor) : '')+'<small>'+t.jogos.length+(t.jogos.length>1?' jogos':' jogo')+'</small></div>'+
+      (r === 0 || (r !== null && r <= 2) ? '<button class="btn sm pri" data-a="renov" data-id="'+t.id+'">Renovar</button>' : '')+
+      '<button class="btn sm" data-a="edit" data-id="'+t.id+'">Editar</button><button class="btn sm" data-a="del" data-id="'+t.id+'">Excluir</button></div></article>';
+  }).join('');
+}
+
+/* ---------- compartilhar ---------- */
+function txtConcurso(g){
+  const M = MODS[g.mod], r = g.res, L = [];
+  L.push('🍀 *'+M.nome+' '+g.conc+'* — '+r.data);
+  L.push('Sorteadas: '+r.dez.map(p2).join(' ')+(r.trevos.length ? ' | trevos '+r.trevos.join(' ') : ''));
+  if (r.dez2.length) L.push('2º sorteio: '+r.dez2.map(p2).join(' '));
+  if (r.esp && M.extra) L.push(M.extra+': '+r.esp);
+  L.push('');
+  for (const it of g.itens) {
+    L.push('*'+(it.t.nome || 'Bilhete')+'*');
+    it.jogos.forEach((x,i) => {
+      const h = x.r.draws.map(d => d.h).join(' / ');
+      L.push('Jogo '+String.fromCharCode(65+i)+': '+h+' acertos'+(x.r.total ? ' → '+brl(x.r.total)+' ✅' : ''));
+    });
+  }
+  L.push('');
+  L.push(g.total ? '💰 *Total: '+brl(g.total)+'* (resgatar até '+fmtD(addDays(parseBR(r.data),PRAZO))+')' : 'Nenhum prêmio desta vez.'+(r.acum ? ' Acumulou!' : ''));
+  return L.join('\n');
+}
+function txtResumo(){
+  const R = resumo(), L = ['🍀 *Resumo do bolão*', ''];
+  const byMod = {};
+  for (const g of R.gs) (byMod[g.mod] ||= []).push(g);
+  for (const [mod, gs] of Object.entries(byMod)) {
+    const tot = gs.reduce((a,g) => a+g.total, 0), win = gs.filter(g => g.total);
+    L.push('*'+MODS[mod].nome+'* — '+gs.length+' concursos conferidos'+(tot ? ', '+brl(tot) : ', sem prêmio'));
+    for (const g of [...win].reverse()) L.push('• '+g.conc+' ('+g.res.data.slice(0,5)+'): '+brl(g.total));
+  }
+  L.push('');
+  L.push('💰 *Total ganho: '+brl(R.ganho)+'*');
+  if (R.aRes) L.push('A resgatar: '+brl(R.aRes)+' — o primeiro vence em '+fmtD(R.venc));
+  if (R.vencidos) L.push('⚠️ '+brl(R.vencidos)+' com prazo de resgate vencido');
+  const ativos = S.tickets.filter(t => restam(t));
+  if (ativos.length) { L.push(''); L.push('🎟️ *Bilhetes valendo*'); for (const t of ativos) L.push('• '+(t.nome || MODS[t.mod].nome)+': falta'+(restam(t)>1?'m ':' ')+plural(restam(t),'sorteio','sorteios')+' (até o '+t.fim+')'); }
+  const enc = S.tickets.filter(t => restam(t) === 0 && S.latest[t.mod].n - t.fim <= 3); // só os que acabaram agora
+  if (enc.length) L.push('Encerrados: '+enc.map(t => t.nome || MODS[t.mod].nome).join(', ')+'.');
+  return L.join('\n');
+}
+function compartilhar(text){
+  openSheet('<h2 id="shT">Compartilhar</h2><textarea class="i" id="shTxt" style="min-height:220px" aria-label="Texto">'+esc(text)+'</textarea>'+
+    '<div class="choices" style="margin-top:12px"><a class="btn wa" id="shWa" target="_blank" rel="noopener">Abrir no WhatsApp</a>'+
+    (navigator.share ? '<button class="btn" id="shNat">Outros apps…</button>' : '')+
+    '<button class="btn" id="shCp">Copiar texto</button><button class="btn" data-a="close">Fechar</button></div>');
+  const upd = () => { $('#shWa').href = 'https://wa.me/?text=' + encodeURIComponent($('#shTxt').value); };
+  upd(); $('#shTxt').addEventListener('input', upd);
+  $('#shCp').onclick = async () => { try { await navigator.clipboard.writeText($('#shTxt').value); $('#shCp').textContent = 'Copiado'; } catch(e) { $('#shTxt').select(); $('#shCp').textContent = 'Selecionado — copie manualmente'; } };
+  if (navigator.share) $('#shNat').onclick = () => navigator.share({text: $('#shTxt').value}).catch(() => {});
+}
+
+/* ---------- folha (diálogo) ---------- */
+function openSheet(h){ $('#sheet').innerHTML = h; $('#ov').classList.add('on'); document.body.style.overflow = 'hidden'; }
+function closeSheet(){ $('#ov').classList.remove('on'); document.body.style.overflow = ''; if (thumbURL) { URL.revokeObjectURL(thumbURL); thumbURL = null; } }
+function confirmar(msg, ok){
+  openSheet('<h2 id="shT">'+esc(msg)+'</h2><div class="choices"><button class="btn pri" id="cfOk">Sim, excluir</button><button class="btn" data-a="close">Cancelar</button></div>');
+  $('#cfOk').onclick = () => { ok(); closeSheet(); };
+}
+
+/* ---------- novo bilhete ---------- */
+function novo(){
+  openSheet('<h2 id="shT">Novo bilhete</h2><p class="status">Fotografe o comprovante de cima, inteiro, com boa luz. O app lê o QR code e as dezenas; depois você confere.</p>'+
+    '<div class="choices"><button class="btn pri" data-a="cam">Tirar foto do comprovante</button><button class="btn" data-a="gal">Escolher foto da galeria</button>'+
+    '<button class="btn" data-a="manual">Digitar os números</button><button class="btn" data-a="close">Cancelar</button></div>');
+}
+let thumbURL = null;
+async function lerFoto(file){
+  if (!file) return;
+  thumbURL = URL.createObjectURL(file);
+  openSheet('<h2 id="shT">Lendo o comprovante…</h2><img class="thumb" alt="Foto do comprovante" src="'+thumbURL+'"><p class="status" id="ocrSt"><span class="spin"></span> Preparando a foto…</p><div class="prog"><i id="ocrPg" style="width:5%"></i></div>');
+  const st = h => { const e = $('#ocrSt'); if (e) e.innerHTML = '<span class="spin"></span> '+h; };
+  const pg = v => { const e = $('#ocrPg'); if (e) e.style.width = Math.round(v*100)+'%'; };
+  let qd = interpretarQR(null);
+  try {
+    const img = await carregarImg(thumbURL);
+    st('Procurando o QR code…');
+    qd = interpretarQR(await lerQR(img));
+    pg(.25);
+    st('Lendo as dezenas (no próprio celular)…'); pg(.4);
+    const linhas = await Leitor.ocr(thumbURL, new URL('ocr/', location.href).href, h => { st(h); pg(.5); });
+    pg(.95);
+    form(juntar(Leitor.interpretar(linhas, m => MODS[m]), qd));
+  } catch(e) {
+    const m = e && e.message || String(e);
+    form({...qd, erro:'Não consegui ler as dezenas ('+m+'). Preencha os números à mão.'});
+  }
+}
+function carregarImg(src){ return new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => no(new Error('imagem inválida')); i.src = src; }); }
+function loadScript(src){ return new Promise((ok, no) => { if (document.querySelector('script[src="'+src+'"]')) return ok(); const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => no(new Error('sem internet para baixar o leitor')); document.head.appendChild(s); }); }
+function canvasDe(img, maxW){
+  const sc = Math.min(1, maxW / img.naturalWidth), c = document.createElement('canvas');
+  c.width = Math.round(img.naturalWidth*sc); c.height = Math.round(img.naturalHeight*sc);
+  c.getContext('2d', {willReadFrequently:true}).drawImage(img, 0, 0, c.width, c.height); return c;
+}
+async function lerQR(img){
+  try {
+    if ('BarcodeDetector' in window) {
+      const bd = new BarcodeDetector({formats:['qr_code']}); const r = await bd.detect(img);
+      if (r[0]) return r[0].rawValue;
+    }
+  } catch(e) {}
+  try {
+    await loadScript('jsqr.js');
+    for (const w of [1600, 2400, 1000]) {
+      const c = canvasDe(img, w), d = c.getContext('2d').getImageData(0, 0, c.width, c.height);
+      const r = jsQR(d.data, c.width, c.height, {inversionAttempts:'dontInvert'}); if (r && r.data) return r.data;
+    }
+  } catch(e) {}
+  return null;
+}
+function interpretarQR(qr){
+  const d = {mod:'', ini:'', fim:'', valor:'', nsb:'', jogos:[], avisos:[]};
+  if (qr && /^APOSTA\s*\{/.test(qr)) {
+    try {
+      const q = JSON.parse(qr.slice(qr.indexOf('{')));
+      if (q.ci) d.ini = +q.ci; if (q.cf) d.fim = +q.cf; if (q.nsb) d.nsb = q.nsb;
+      if (q.pro && S.proMap[q.pro]) d.mod = S.proMap[q.pro];
+      d.pro = q.pro; d.qr = true;
+    } catch(e) {}
+  }
+  if (!d.qr) d.avisos.push(qr ? 'O QR code não é de aposta da Caixa.' : 'Não consegui ler o QR code. Confira os concursos.');
+  return d;
+}
+// junta o que o leitor local achou com o QR; o QR manda em concursos e no código do bilhete
+function juntar(a, q){
+  const d = {...q, avisos:[...q.avisos]};
+  if (!d.mod && a.mod) d.mod = a.mod;
+  else if (d.mod && a.mod && a.mod !== d.mod) d.avisos.push('O QR indica '+MODS[d.mod].nome+', mas o texto parece '+MODS[a.mod].nome+'. Confira a modalidade.');
+  if (!d.ini && a.ini) d.ini = a.ini;
+  if (!d.fim && (a.fim || a.ini)) d.fim = a.fim || a.ini;
+  if (d.qr && a.ini && (a.ini !== +d.ini || (a.fim && a.fim !== +d.fim))) d.avisos.push('Os concursos impressos ('+a.ini+'–'+a.fim+') diferem do QR ('+d.ini+'–'+d.fim+'). Usei os do QR.');
+  if (a.valor) d.valor = a.valor;
+  d.jogos = a.jogos.map(j => ({nums:j.nums, duvida:j.duvida}));
+  const M = MODS[d.mod];
+  const ruins = d.jogos.map((j, i) => M && checkJogo(M, j) ? String.fromCharCode(65+i) : '').filter(Boolean);
+  const amarelos = d.jogos.filter(j => j.duvida).length;
+  if (ruins.length) d.avisos.push('Confira o'+(ruins.length > 1 ? 's jogos '+ruins.join(', ') : ' jogo '+ruins[0])+': a leitura não fechou.');
+  else if (amarelos) d.avisos.push('Li todos os jogos; os em amarelo tiveram leitura difícil, vale uma olhada no papel.');
+  if (!d.jogos.length) d.avisos.push('Não encontrei as dezenas na foto. Tente outra foto, de cima, inteira e com luz, ou digite os jogos abaixo.');
+  return d;
+}
+
+/* ---------- formulário de conferência / edição ---------- */
+function form(d, editId){
+  const mods = Object.entries(MODS).map(([k,m]) => '<option value="'+k+'"'+(k===d.mod?' selected':'')+'>'+m.nome+'</option>').join('');
+  const dup = d.nsb && S.tickets.find(t => t.nsb === d.nsb && t.id !== editId);
+  openSheet('<h2 id="shT">'+(editId ? 'Editar bilhete' : d.titulo || 'Confira o que eu li')+'</h2>'+
+    (thumbURL && !editId ? '<img class="thumb" alt="Foto do comprovante" src="'+thumbURL+'">' : '')+
+    (d.erro ? '<div class="note warn">'+esc(d.erro)+'</div>' : '')+
+    (dup ? '<div class="note warn">Esse bilhete já está cadastrado ('+esc(dup.nome || MODS[dup.mod].nome)+').</div>' : '')+
+    (d.avisos||[]).map(a => '<div class="note">'+esc(a)+'</div>').join('')+
+    '<label class="f" for="fNome">Nome do bilhete</label><input class="i" id="fNome" placeholder="ex.: Bolão de dezembro" value="'+esc(d.nome||'')+'">'+
+    '<label class="f" for="fMod">Modalidade</label><select class="i" id="fMod"><option value="">Escolha…</option>'+mods+'</select>'+
+    '<div class="row2"><div><label class="f" for="fIni">Concurso</label><input class="i num" id="fIni" inputmode="numeric" value="'+esc(d.ini)+'"></div>'+
+    '<div><label class="f" for="fFim">Até (teimosinha)</label><input class="i num" id="fFim" inputmode="numeric" value="'+esc(d.fim)+'"></div></div>'+
+    '<label class="f">Jogos <span style="font-weight:400">— dezenas separadas por espaço</span></label><div id="fJogos"></div>'+
+    '<button class="btn sm" id="fAdd" type="button">+ Jogo</button>'+
+    '<label class="f" for="fVal">Valor pago (R$)</label><input class="i num" id="fVal" inputmode="decimal" value="'+(d.valor ? String(d.valor).replace('.',',') : '')+'">'+
+    '<p class="status" id="fChk"></p>'+
+    '<div class="choices" style="margin-top:12px"><button class="btn pri" id="fSave">Salvar bilhete</button><button class="btn" data-a="close">Cancelar</button></div>'+
+    '');
+  const rows = d.jogos.length ? d.jogos : [{nums:[]}];
+  for (const j of rows) addRow(j);
+  $('#fAdd').onclick = () => addRow({nums:[]});
+  $('#fMod').onchange = () => { for (const r of document.querySelectorAll('.gr')) refreshRow(r); validar(); };
+  $('#fSave').onclick = () => salvar(d, editId);
+  for (const id of ['#fIni','#fFim','#fVal']) $(id).addEventListener('input', validar);
+  validar();
+}
+function addRow(j){
+  const box = $('#fJogos'), i = box.querySelectorAll('.gr').length, w = document.createElement('div');
+  w.innerHTML = '<div class="gr"><span class="l">'+String.fromCharCode(65+i)+'</span><input class="i num gn'+(j.duvida ? ' dv' : '')+'" inputmode="numeric" aria-label="Dezenas do jogo '+String.fromCharCode(65+i)+(j.duvida ? ' (conferir)' : '')+'" value="'+esc(j.nums.map(p2).join(' '))+'"><button class="x" type="button" aria-label="Remover jogo">×</button></div>'+
+    '<div class="gx" style="margin-left:30px"></div><p class="chk"></p>';
+  w.dataset.trevos = (j.trevos||[]).join(' '); w.dataset.extra = j.extra || '';
+  box.appendChild(w);
+  w.querySelector('.x').onclick = () => { w.remove(); relabel(); validar(); };
+  w.querySelector('.gn').addEventListener('input', e => { e.target.classList.remove('dv'); validar(); });
+  refreshRow(w.querySelector('.gr'));
+}
+function refreshRow(gr){
+  const w = gr.parentElement, M = MODS[$('#fMod').value], gx = w.querySelector('.gx');
+  const tv = gx.querySelector('.gt') ? gx.querySelector('.gt').value : w.dataset.trevos, ev = gx.querySelector('.ge') ? gx.querySelector('.ge').value : w.dataset.extra;
+  gx.innerHTML = (M && M.trevos ? '<input class="i num gt" inputmode="numeric" placeholder="Trevos, ex.: 1 5" aria-label="Trevos" value="'+esc(tv)+'" style="margin-top:4px">' : '')+
+    (M && M.extra ? '<input class="i ge" placeholder="'+esc(M.extra)+(M.extra.startsWith('Time') ? ', ex.: Flamengo/RJ' : ', ex.: Dezembro')+'" aria-label="'+esc(M.extra)+'" value="'+esc(ev)+'" style="margin-top:4px">' : '');
+  for (const inp of gx.querySelectorAll('input')) inp.addEventListener('input', validar);
+}
+function relabel(){ document.querySelectorAll('#fJogos .gr .l').forEach((l,i) => l.textContent = String.fromCharCode(65+i)); }
+function lerJogos(){
+  return [...document.querySelectorAll('#fJogos > div')].map(w => {
+    const nums = (w.querySelector('.gn').value.match(/\d+/g) || []).map(Number);
+    const t = w.querySelector('.gt'), e = w.querySelector('.ge');
+    const j = {nums}; if (t) j.trevos = (t.value.match(/\d/g) || []).map(Number); if (e && e.value.trim()) j.extra = e.value.trim();
+    return {w, j};
+  });
+}
+function checkJogo(M, j){
+  if (!j.nums.length) return 'vazio';
+  if (new Set(j.nums).size !== j.nums.length) return 'tem dezena repetida';
+  const fora = j.nums.filter(n => n < M.min || n > M.max); if (fora.length) return 'fora de '+p2(M.min)+'–'+M.max+': '+fora.map(p2).join(' ');
+  if (j.nums.length < M.sz[0] || j.nums.length > M.sz[1]) return j.nums.length+' dezenas (a '+M.nome+' aceita '+(M.sz[0]===M.sz[1] ? M.sz[0] : M.sz[0]+' a '+M.sz[1])+')';
+  if (M.trevos && (!j.trevos || j.trevos.length < 2 || new Set(j.trevos).size !== j.trevos.length || j.trevos.some(t => t < 1 || t > 6))) return 'informe de 2 a 6 trevos (1 a 6)';
+  return '';
+}
+function validar(){
+  const M = MODS[$('#fMod').value], js = lerJogos(); let ok = !!M, ruins = 0;
+  for (const {w, j} of js) {
+    const c = w.querySelector('.chk');
+    if (!M) { c.textContent = ''; continue; }
+    const e = checkJogo(M, j); c.className = 'chk ' + (e ? 'bad' : 'good');
+    c.textContent = e ? e : '✓ '+j.nums.length+' dezenas'; if (e) ruins++;
+  }
+  const ini = +$('#fIni').value, fim = +($('#fFim').value || ini);
+  const msgs = [];
+  if (!M) msgs.push('Escolha a modalidade.');
+  if (!ini) msgs.push('Informe o concurso.'); else if (fim < ini) msgs.push('O concurso final é menor que o inicial.');
+  if (!js.length) msgs.push('Adicione pelo menos um jogo.');
+  if (ruins) msgs.push(ruins === 1 ? 'Um jogo precisa de correção.' : ruins+' jogos precisam de correção.');
+  ok = ok && ini && fim >= ini && js.length && !ruins;
+  $('#fChk').textContent = ok ? js.length+(js.length>1?' jogos':' jogo')+' × '+(fim-ini+1)+(fim>ini?' concursos':' concurso')+'. Tudo certo para salvar.' : msgs.join(' ');
+  $('#fSave').disabled = !ok; return ok;
+}
+function salvar(d, editId){
+  if (!validar()) return;
+  const t = {
+    id: editId || uid(), mod: $('#fMod').value, ini: +$('#fIni').value, fim: +($('#fFim').value || $('#fIni').value),
+    nome: $('#fNome').value.trim(), valor: parseFloat(($('#fVal').value||'').replace(/\./g,'').replace(',','.')) || 0,
+    nsb: d.nsb || '', jogos: lerJogos().map(x => x.j), criado: d.criado || Date.now()
+  };
+  if (d.pro && !S.proMap[d.pro]) S.proMap[d.pro] = t.mod; // aprende o código do QR
+  const i = S.tickets.findIndex(x => x.id === t.id);
+  if (i >= 0) S.tickets[i] = t; else S.tickets.push(t);
+  save(); closeSheet(); aba = 'bil'; render(); atualizar();
+}
+
+function renovar(id){
+  const t = S.tickets.find(t => t.id === id); if (!t) return;
+  const n = t.fim - t.ini + 1, L = S.latest[t.mod], ini = Math.max(t.fim, L ? L.n : 0) + 1;
+  const ops = [...new Set([1, n, 2, 4, 8, 12])].filter(x => x >= 1).sort((a,b) => a-b);
+  openSheet('<h2 id="shT">Renovar por quantos concursos?</h2><p class="status">'+esc(t.nome || MODS[t.mod].nome)+' · '+plural(t.jogos.length,'jogo','jogos')+' · começa no concurso '+ini+'</p>'+
+    '<div class="chips" style="margin:12px 0">'+ops.map(x => '<button data-a="renovN" data-id="'+t.id+'" data-n="'+x+'">'+plural(x,'concurso','concursos')+(x === n ? ' (igual ao anterior)' : '')+'</button>').join('')+'</div>'+
+    '<label class="f" for="rnN">Outra quantidade</label><div class="bar" style="margin-top:0"><input class="i num" id="rnN" inputmode="numeric" value="'+n+'" style="max-width:120px">'+
+    '<button class="btn pri" data-a="renovN" data-id="'+t.id+'">Continuar</button></div><p class="status" id="rnSt"></p>'+
+    '<div class="choices"><button class="btn" data-a="close">Cancelar</button></div>');
+}
+/* ---------- eventos ---------- */
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-a]'); if (!b) return;
+  const a = b.dataset.a;
+  if (a === 'close') closeSheet();
+  else if (a === 'upd') atualizar();
+  else if (a === 'cam') $('#fCam').click();
+  else if (a === 'gal') $('#fGal').click();
+  else if (a === 'manual') form({titulo:'Digitar bilhete', mod:'', jogos:[]});
+  else if (a === 'shareC') { const g = grupos().find(g => key(g.mod,g.conc) === b.dataset.k); if (g) compartilhar(txtConcurso(g)); }
+  else if (a === 'resg') { const ks = b.dataset.k.split(','), on = !ks.every(k => S.resg[k]); for (const k of ks) { if (on) S.resg[k] = Date.now(); else delete S.resg[k]; } save(); render(); }
+  else if (a === 'edit') { const t = S.tickets.find(t => t.id === b.dataset.id); if (t) form({...t, jogos: t.jogos.map(j => ({...j}))}, t.id); }
+  else if (a === 'renov') renovar(b.dataset.id);
+  else if (a === 'renovN') {
+    const t = S.tickets.find(t => t.id === b.dataset.id), q = +(b.dataset.n || $('#rnN').value);
+    if (!t || !(q >= 1 && q <= 50)) { $('#rnSt').textContent = 'Informe de 1 a 50 concursos.'; return; }
+    const n = t.fim - t.ini + 1, L = S.latest[t.mod], ini = Math.max(t.fim, L ? L.n : 0) + 1;
+    const valor = t.valor ? Math.round(t.valor / n * q * 100) / 100 : '';
+    form({titulo:'Renovar bilhete', mod:t.mod, ini, fim:ini+q-1, valor, nome:(t.nome ? t.nome+' (renovado)' : ''), jogos:t.jogos.map(j => ({...j})),
+      avisos:['Mesmos jogos, do concurso '+ini+' ao '+(ini+q-1)+' ('+plural(q,'concurso','concursos')+'). Valor estimado pelo bilhete anterior. Depois de apostar, confira com o novo comprovante (na surpresinha as dezenas mudam).']});
+  }
+  else if (a === 'del') { const t = S.tickets.find(t => t.id === b.dataset.id); if (t) confirmar('Excluir "'+(t.nome || MODS[t.mod].nome)+'"?', () => { S.tickets = S.tickets.filter(x => x.id !== t.id); save(); render(); }); }
+});
+$('#ov').addEventListener('click', e => { if (e.target.id === 'ov') closeSheet(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('#ov').classList.contains('on')) closeSheet(); });
+for (const id of ['#fCam','#fGal']) $(id).addEventListener('change', e => { const f = e.target.files[0]; e.target.value = ''; lerFoto(f); });
+$('#novo').onclick = novo;
+$('#upd').onclick = atualizar;
+$('#tConf').onclick = () => { aba = 'conf'; render(); };
+$('#tBil').onclick = () => { aba = 'bil'; render(); };
+$('#filt').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { filtro = b.dataset.f; render(); } });
+$('#shareAll').onclick = () => compartilhar(txtResumo());
+$('#bkCopy').onclick = async () => { const t = JSON.stringify({tickets:S.tickets, resg:S.resg, proMap:S.proMap}); $('#bkTxt').value = t; try { await navigator.clipboard.writeText(t); $('#bkCopy').textContent = 'Copiado'; } catch(e) { $('#bkTxt').select(); } };
+$('#bkLoad').onclick = () => {
+  try { const o = JSON.parse($('#bkTxt').value); if (!Array.isArray(o.tickets)) throw 0; S.tickets = o.tickets; S.resg = o.resg || {}; S.proMap = {...S.proMap, ...(o.proMap||{})}; save(); render(); atualizar(); setStatus('Bilhetes restaurados.'); }
+  catch(e) { setStatus('Esse texto não é uma cópia de segurança válida.'); }
+};
+window.__bolao = {juntar, interpretarQR, form, render, S: () => S};
+
+render();
+if (S.tickets.length && (!Object.keys(S.latest).length || S.tickets.some(t => pendentes(t)))) atualizar();
+if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
+}
+</script>
+</body>
+</html>
