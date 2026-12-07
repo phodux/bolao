@@ -69,6 +69,8 @@
       };
       if (/\d/.test(c[i])) {
         if (i + 1 < n && /\d/.test(c[i + 1])) tenta(+(c[i] + c[i + 1]), i + 2, 0);
+        if (i + 1 < n && /\d/.test(c[i + 1])) for (const [p, q] of [[0, 1], [1, 0]]) for (const x of VIZ[c[i + p]] || '') {  // "83" > 80 -> 33
+          const par = p ? c[i] + x : x + c[i + 1]; if (+(c[i] + c[i + 1]) > max || +(c[i] + c[i + 1]) <= ult) tenta(+par, i + 2, 1.8); }
         if (i + 2 < n && c[i + 1] === ' ' && /\d/.test(c[i + 2]) && (i + 3 >= n || c[i + 3] === ' ')) tenta(+(c[i] + c[i + 2]), i + 3, 0.6); // "1 7" -> 17
         if (i + 1 >= n || c[i + 1] === ' ') tenta(+c[i], i + 1, 1.5);
         if ((i + 1 >= n || c[i + 1] === ' ') && i > 0 && c[i - 1] === ' ' && ult >= 0) { const v = (Math.floor(ult / 10) + (+c[i] <= ult % 10 ? 1 : 0)) * 10 + +c[i]; if (v - ult <= 10) tenta(v, i + 1, 2); } // "18 9" -> 18 19                                     // "1 02" -> 01
@@ -96,6 +98,18 @@
     return a;
   }
 
+  // "CORACAO SAQ PAULO/SP SU" -> "SAQ PAULO/SP" (o app compara o time sem ligar para 1 letra trocada)
+  const UFS = 'AC AL AM AP BA CE DF ES GO MA MG MS MT PA PB PE PI PR RJ RN RO RR RS SC SE SP TO'.split(' ');
+  function timeDe(t) {
+    let x = norm(t).replace(/^.*?CORA[CG]?A?O\s*/, '').replace(/[^A-Z0-9/ ]/g, ' ').replace(/\s+/g, ' ').trim();
+    x = x.replace(/(\s+[A-Z]{1,2})+$/, m => / ?\/[A-Z]{2}$/.test(x) ? m : '').trim();
+    const m = /^(.*?)\s*\/\s*([A-Z]{2})\b/.exec(x);
+    if (m) return m[1] + '/' + m[2];
+    const uf = x.slice(-2);                                   // "MANAUSAM" -> "MANAUS/AM"
+    return UFS.includes(uf) && x.length > 4 ? x.slice(0, -2).trim() + '/' + uf : x;
+  }
+  const MESES = ['JANEIRO', 'FEVEREIRO', 'MARCO', 'ABRIL', 'MAIO', 'JUNHO', 'JULHO', 'AGOSTO', 'SETEMBRO', 'OUTUBRO', 'NOVEMBRO', 'DEZEMBRO'];
+
   function interpretar(linhas, tam) {   // tam(mod) -> {min,max,sz:[a,b]}
     const todo = norm(linhas.map(l => l.text).join('\n'));
     let mod = '', pos = Infinity;
@@ -109,10 +123,18 @@
     for (const l of linhas) {
       // as dezenas ficam acima do rodapé (lotérica, concurso, total, código de barras)
       if (jogos.length && /TERMINAL|CONC\s*\d|TOTAL|LOTERIC0|LOTERICO/.test(norm(l.text))) break;
+      const nt = norm(l.text);
+      // Timemania: cada jogo começa com "CORAÇÃO <time>"
+      if (/CORA[CG]?A?O/.test(nt) && !/\d{2}/.test(nt)) { atual = { letra: '', nums: [], extra: timeDe(l.text), duvida: false }; jogos.push(atual); continue; }
+      // Dia de Sorte: mês da sorte numa linha sem dezenas
+      const mes = MESES.find(m => nt.includes(m));
+      if (mes && atual && !/\d{2}/.test(nt) && !/\d{4}/.test(nt)) { atual.extra = mes[0] + mes.slice(1).toLowerCase().replace('marco', 'março'); continue; }
       const ln = linhaDeNumeros(l.text); if (!ln) continue;
       const T = tam(mod) || { min: 0, max: 99, sz: [1, 50] };
       const cheio = atual && atual.nums.length >= T.sz[1];
-      const cont = !ln.letra && atual && !cheio ? separar(ln.corpo, atual.nums[atual.nums.length - 1], T.min, T.max) : null;
+      const vazio = atual && !atual.nums.length;            // jogo aberto pelo "CORAÇÃO", ainda sem dezenas
+      if (vazio && ln.letra) atual.letra = ln.letra;
+      const cont = (!ln.letra || vazio) && atual && !cheio ? separar(ln.corpo, vazio ? -1 : atual.nums[atual.nums.length - 1], T.min, T.max) : null;
       const novo = separar(ln.corpo, -1, T.min, T.max);
       // continua o jogo se não há letra e a leitura como continuação é tão boa quanto a de jogo novo
       if (cont && cont.nums.length && cont.custo <= novo.custo + 0.01 && cont.nums.length >= novo.nums.length) {
@@ -124,10 +146,11 @@
       }
     }
     const T = tam(mod) || { min: 0, max: 99 };
+    for (let i = jogos.length - 1; i >= 0; i--) if (!jogos[i].nums.length) jogos.splice(i, 1);
     for (const j of jogos) if (j.nums.some((x, i) => i && x <= j.nums[i - 1])) j.nums = consertar(j.nums, T.min, T.max);
     if (!mod && jogos.length) { const n = jogos[0].nums.length; mod = n >= 15 && n <= 20 && jogos[0].nums.every(x => x <= 25) ? 'lotofacil' : ''; }
     return { mod, ini, fim: fim >= ini && fim - ini <= 40 ? fim : ini, valor, jogos };
   }
 
-  G.Leitor = { ocr, interpretar, _int: { linhaDeNumeros, separar } };
+  G.Leitor = { ocr, interpretar, _int: { linhaDeNumeros, separar, timeDe } };
 })(typeof window !== 'undefined' ? window : globalThis);
