@@ -557,6 +557,21 @@ function form(d, editId){
   for (const id of ['#fIni','#fFim','#fVal']) $(id).addEventListener('input', validar);
   validar();
 }
+// o teclado numérico do celular não tem espaço: o app separa sozinho a cada 2 dígitos (trevos: a cada 1)
+function mascara(el, n){
+  const v = el.value, cur = el.selectionStart ?? v.length;
+  // colado com separador ("1 2 3", "1,2,3"): dezena de um dígito ganha o zero
+  const partes = v.split(/\D+/).filter(Boolean), fim = /\D$/.test(v);
+  const pad = n === 2 && partes.some((t, i) => t.length === 1 && (i < partes.length - 1 || fim));
+  const d = pad ? partes.map((t, i) => t.length === 1 && (i < partes.length - 1 || fim) ? '0'+t : t).join('') : v.replace(/\D/g, '');
+  const antes = pad ? d.length : v.slice(0, cur).replace(/\D/g, '').length;
+  const novo = d.replace(n === 2 ? /(\d{2})(?=\d)/g : /(\d)(?=\d)/g, '$1 ');
+  if (novo === v) return;
+  el.value = novo;
+  let p = 0, k = 0; while (p < novo.length && k < antes) { if (/\d/.test(novo[p])) k++; p++; }
+  if (p < novo.length && novo[p] === ' ' && k === antes && antes % n === 0 && antes) p++;
+  try { el.setSelectionRange(p, p); } catch(e) {}
+}
 function addRow(j){
   const box = $('#fJogos'), i = box.querySelectorAll('.gr').length, w = document.createElement('div');
   w.innerHTML = '<div class="gr"><span class="l">'+String.fromCharCode(65+i)+'</span><input class="i num gn'+(j.duvida ? ' dv' : '')+'" inputmode="numeric" aria-label="Dezenas do jogo '+String.fromCharCode(65+i)+(j.duvida ? ' (conferir)' : '')+'" value="'+esc(j.nums.map(p2).join(' '))+'"><button class="x" type="button" aria-label="Remover jogo">×</button></div>'+
@@ -564,7 +579,7 @@ function addRow(j){
   w.dataset.trevos = (j.trevos||[]).join(' '); w.dataset.extra = j.extra || '';
   box.appendChild(w);
   w.querySelector('.x').onclick = () => { w.remove(); relabel(); validar(); };
-  w.querySelector('.gn').addEventListener('input', e => { e.target.classList.remove('dv'); validar(); });
+  w.querySelector('.gn').addEventListener('input', e => { mascara(e.target, 2); e.target.classList.remove('dv'); validar(); });
   refreshRow(w.querySelector('.gr'));
 }
 function refreshRow(gr){
@@ -572,7 +587,7 @@ function refreshRow(gr){
   const tv = gx.querySelector('.gt') ? gx.querySelector('.gt').value : w.dataset.trevos, ev = gx.querySelector('.ge') ? gx.querySelector('.ge').value : w.dataset.extra;
   gx.innerHTML = (M && M.trevos ? '<input class="i num gt" inputmode="numeric" placeholder="Trevos, ex.: 1 5" aria-label="Trevos" value="'+esc(tv)+'" style="margin-top:4px">' : '')+
     (M && M.extra ? '<input class="i ge" placeholder="'+esc(M.extra)+(M.extra.startsWith('Time') ? ', ex.: Flamengo/RJ' : ', ex.: Dezembro')+'" aria-label="'+esc(M.extra)+'" value="'+esc(ev)+'" style="margin-top:4px">' : '');
-  for (const inp of gx.querySelectorAll('input')) inp.addEventListener('input', validar);
+  for (const inp of gx.querySelectorAll('input')) inp.addEventListener('input', e => { if (e.target.classList.contains('gt')) mascara(e.target, 1); validar(); });
 }
 function relabel(){ document.querySelectorAll('#fJogos .gr .l').forEach((l,i) => l.textContent = String.fromCharCode(65+i)); }
 function lerJogos(){
