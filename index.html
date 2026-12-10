@@ -49,6 +49,7 @@ h1{font-size:22px;font-weight:800;margin:0;letter-spacing:-.01em}
 .btn[disabled]{opacity:.5}
 .bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:16px 0 8px}
 .bar .grow{flex:1}
+.bar2{margin:16px 0 8px}.bar2 .chips,.bar2 .acts{display:grid;grid-template-columns:1fr 1fr;gap:8px}.bar2 .acts{margin-top:8px}.bar2 .chips button{min-height:40px}.bar2 .acts .btn{padding:0 8px;font-size:14px;white-space:nowrap}
 .status{font-size:14px;color:var(--mute);margin:8px 0}
 .card{background:var(--paper);border:1px solid var(--line);border-radius:14px;margin:14px 0;overflow:hidden}
 .ch{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;padding:14px 16px 10px;border-left:6px solid var(--mc,var(--band))}
@@ -138,13 +139,15 @@ details.more summary{cursor:pointer;min-height:44px;display:flex;align-items:cen
   <p class="status" id="status" aria-live="polite"></p>
   <div id="alerta"></div>
   <section id="vConf">
-    <div class="bar">
-      <div class="chips grow" id="filt">
+    <div class="bar2">
+      <div class="chips" id="filt">
         <button aria-pressed="true" data-f="all">Todos</button>
         <button aria-pressed="false" data-f="win">Só premiados</button>
       </div>
-      <button class="btn sm" data-a="mensal">Histórico mensal</button>
-      <button class="btn wa sm" id="shareAll">Resumo no WhatsApp</button>
+      <div class="acts">
+        <button class="btn sm" data-a="mensal">Histórico mensal</button>
+        <button class="btn wa sm" id="shareAll">Resumo no WhatsApp</button>
+      </div>
     </div>
     <div id="confList"></div>
   </section>
@@ -174,7 +177,7 @@ details.more summary{cursor:pointer;min-height:44px;display:flex;align-items:cen
 
 <script src="leitor.js"></script>
 <script>
-const VERSAO = '1.5 · 10/12/2026';
+const VERSAO = '1.6 · 10/12/2026';
 {
 /* ---------- modalidades ---------- */
 const MODS = {
