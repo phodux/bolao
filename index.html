@@ -108,6 +108,13 @@ details.more summary{cursor:pointer;min-height:44px;display:flex;align-items:cen
 [hidden]{display:none!important}
 @media(max-width:400px){.b{width:29px;height:29px;font-size:13px}.sum span{font-size:12px}}
 .gn.dv{border-color:#d49b00;background:#fff6dc;color:#2b2000;-webkit-text-fill-color:#2b2000;caret-color:#2b2000;opacity:1}
+.ext{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
+.ext th{font-size:12px;color:var(--mute);font-weight:600;text-align:left;padding:4px 6px;border-bottom:1px solid var(--line)}
+.ext td{padding:7px 6px;border-bottom:1px dashed var(--line);vertical-align:top}
+.ext .n{text-align:right;white-space:nowrap}.ext tr.z td{color:var(--mute)}.ext tr.w td.v{font-weight:700}
+.ext small{display:block;font-size:12px;color:var(--mute)}.ext small.ok{color:#2f9a5d}.ext small.x{color:#c0392b}
+.xres{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0 4px}.xres div{border:1px solid var(--line);border-radius:10px;padding:8px 10px}
+.xres b{display:block;font-size:18px}.xres span{font-size:12px;color:var(--mute)}.xres .big{grid-column:1/-1;background:var(--band);color:var(--bandInk);border-color:var(--band)}.xres .big span{color:inherit;opacity:.8}
 .ver{text-align:center;font-size:12px;opacity:.55;margin:28px 0 96px}
 </style>
 </head>
@@ -136,6 +143,7 @@ details.more summary{cursor:pointer;min-height:44px;display:flex;align-items:cen
         <button aria-pressed="true" data-f="all">Todos</button>
         <button aria-pressed="false" data-f="win">Só premiados</button>
       </div>
+      <button class="btn sm" data-a="mensal">Histórico mensal</button>
       <button class="btn wa sm" id="shareAll">Resumo no WhatsApp</button>
     </div>
     <div id="confList"></div>
@@ -166,7 +174,7 @@ details.more summary{cursor:pointer;min-height:44px;display:flex;align-items:cen
 
 <script src="leitor.js"></script>
 <script>
-const VERSAO = '1.4 · 07/12/2026';
+const VERSAO = '1.5 · 10/12/2026';
 {
 /* ---------- modalidades ---------- */
 const MODS = {
@@ -393,14 +401,118 @@ function renderBil(){
       r === 0 ? '<b>Encerrado</b> — '+(falta ? feitos+' de '+n+' conferidos' : 'todos os '+n+' concursos conferidos') :
       '<b>Falta'+(r>1?'m ':' ')+plural(r,'sorteio','sorteios')+'</b> (até o concurso '+t.fim+')'+(L && L.prox ? ' · próximo em '+esc(L.prox) : '')+' · '+feitos+' de '+n+' conferidos';
     return '<article class="card" style="--mc:'+M.cor+'"><div class="ch"><h3>'+esc(t.nome || M.nome)+'</h3><span class="meta">'+esc(M.nome)+' · '+(t.ini === t.fim ? 'concurso '+t.ini : t.ini+' a '+t.fim)+'</span>'+
-      (ganhoT[t.id] ? '<span class="tag">'+brl(ganhoT[t.id])+'</span>' : '')+'</div>'+
+      (ganhoT[t.id] ? '<span class="tag" data-a="extr" data-id="'+t.id+'" role="button" style="cursor:pointer">'+brl(ganhoT[t.id])+'</span>' : '')+'</div>'+
       '<div class="sec">'+t.jogos.map((j,i) => '<div class="game"><span class="l">'+String.fromCharCode(65+i)+'</span><div class="balls">'+
         j.nums.map(x => ball(x)).join('')+(j.trevos||[]).map(x => '<span class="b t">'+x+'</span>').join('')+'</div><div class="r">'+(j.extra ? esc(j.extra) : '')+'</div></div>').join('')+
       '<div class="status">'+sit+'</div><div class="prog"><i style="width:'+Math.round(feitos/n*100)+'%"></i></div></div>'+
       '<div class="foot"><div class="tot">'+(t.valor ? brl(t.valor) : '')+'<small>'+t.jogos.length+(t.jogos.length>1?' jogos':' jogo')+'</small></div>'+
       (r === 0 || (r !== null && r <= 2) ? '<button class="btn sm pri" data-a="renov" data-id="'+t.id+'">Renovar</button>' : '')+
-      '<button class="btn sm" data-a="edit" data-id="'+t.id+'">Editar</button><button class="btn sm" data-a="del" data-id="'+t.id+'">Excluir</button></div></article>';
+      '<button class="btn sm" data-a="extr" data-id="'+t.id+'">Extrato</button><button class="btn sm" data-a="edit" data-id="'+t.id+'">Editar</button><button class="btn sm" data-a="del" data-id="'+t.id+'">Excluir</button></div></article>';
   }).join('');
+}
+
+/* ---------- extrato do bilhete ---------- */
+function dadosExtrato(t){
+  const hoje = today(), L = S.latest[t.mod], linhas = [];
+  let acum = 0, resgatado = 0, aRes = 0, vencido = 0, prazo = null, prazoC = null, porVir = 0, semRes = 0;
+  for (let c = t.ini; c <= t.fim; c++) {
+    const r = S.res[key(t.mod,c)];
+    if (!r) { if (L && c <= L.n) semRes++; else porVir++; linhas.push({c, futuro: !(L && c <= L.n)}); continue; }
+    const tot = t.jogos.reduce((a,j) => a + conferir(t.mod, j, r).total, 0);
+    acum += tot;
+    const pr = addDays(parseBR(r.data), PRAZO), k = t.id+':'+c, ok = !!S.resg[k];
+    let st = '', cls = '';
+    if (tot) {
+      if (ok) { resgatado += tot; st = 'resgatado'; cls = 'ok'; }
+      else if (pr < hoje) { vencido += tot; st = 'venceu em '+fmtD(pr); cls = 'x'; }
+      else { aRes += tot; st = 'resgatar até '+fmtD(pr); if (!prazo || pr < prazo) { prazo = pr; prazoC = c; } }
+    }
+    linhas.push({c, r, tot, acum, st, cls});
+  }
+  return {linhas, acum, resgatado, aRes, vencido, prazo, prazoC, porVir, semRes};
+}
+function extrato(id){
+  const t = S.tickets.find(t => t.id === id); if (!t) return;
+  const M = MODS[t.mod], X = dadosExtrato(t), L = S.latest[t.mod];
+  let proxMarcado = false;
+  const rows = X.linhas.map(l => {
+    if (!l.r) {
+      const q = l.futuro ? (!proxMarcado && L && L.prox ? (proxMarcado = true, 'sorteio em '+esc(L.prox)) : 'aguardando') : 'resultado não carregado';
+      return '<tr class="z"><td>'+l.c+'</td><td colspan="2">'+q+'</td><td class="n">—</td></tr>';
+    }
+    return '<tr class="'+(l.tot ? 'w' : 'z')+'"><td>'+l.c+'<small>'+esc(l.r.data.slice(0,5))+'</small></td>'+
+      '<td class="n v">'+(l.tot ? brl(l.tot) : '—')+'</td><td>'+(l.st ? '<small class="'+l.cls+'">'+l.st+'</small>' : '')+'</td><td class="n">'+brl(l.acum)+'</td></tr>';
+  }).join('');
+  const dica = X.aRes ? '<div class="note">Para resgatar tudo de uma vez, vá até <b>'+fmtD(X.prazo)+'</b>: é quando vence o prêmio do concurso '+X.prazoC+'. '+
+      (X.porVir ? 'Ainda há '+plural(X.porVir,'sorteio','sorteios')+' pela frente; se esperar o fim, confira se esse prazo não passa antes.' : 'Todos os sorteios deste bilhete já saíram.')+'</div>' : '';
+  openSheet('<h2 id="shT">Extrato — '+esc(t.nome || M.nome)+'</h2><p class="status">'+esc(M.nome)+' · '+(t.ini === t.fim ? 'concurso '+t.ini : 'concursos '+t.ini+' a '+t.fim)+' · '+plural(t.jogos.length,'jogo','jogos')+(t.valor ? ' · pago '+brl(t.valor) : '')+'</p>'+
+    '<div class="xres"><div class="big"><span>Ganho no bilhete'+(X.porVir ? ' até agora' : '')+'</span><b>'+brl(X.acum)+'</b></div>'+
+    '<div><span>A resgatar</span><b>'+brl(X.aRes)+'</b></div><div><span>Já resgatado</span><b>'+brl(X.resgatado)+'</b></div>'+
+    (X.vencido ? '<div><span>Prazo vencido</span><b style="color:#c0392b">'+brl(X.vencido)+'</b></div>' : '')+
+    '<div><span>Sorteios por vir</span><b>'+X.porVir+'</b></div></div>'+dica+
+    (X.semRes ? '<p class="status">'+plural(X.semRes,'concurso ainda sem resultado carregado','concursos ainda sem resultado carregado')+'. Toque em Atualizar resultados.</p>' : '')+
+    '<table class="ext"><thead><tr><th>Concurso</th><th class="n">Prêmio</th><th></th><th class="n">Acumulado</th></tr></thead><tbody>'+rows+'</tbody></table>'+
+    '<div class="choices">'+(X.aRes ? '<button class="btn pri" data-a="resgT" data-id="'+t.id+'">Marcar '+brl(X.aRes)+' como resgatado</button>' : '')+
+    '<button class="btn wa" data-a="shareX" data-id="'+t.id+'">Enviar extrato no WhatsApp</button><button class="btn" data-a="close">Fechar</button></div>');
+}
+function txtExtrato(t){
+  const M = MODS[t.mod], X = dadosExtrato(t), L = [];
+  L.push('🧾 *Extrato — '+(t.nome || M.nome)+'*');
+  L.push(M.nome+' · '+(t.ini === t.fim ? 'concurso '+t.ini : 'concursos '+t.ini+' a '+t.fim));
+  L.push('');
+  for (const l of X.linhas) if (l.r && l.tot) L.push(l.c+': '+brl(l.tot)+' (acumulado '+brl(l.acum)+')'+(l.st ? ' · '+l.st : ''));
+  if (!X.acum) L.push('Nenhum prêmio até agora.');
+  L.push('');
+  L.push('💰 *Total: '+brl(X.acum)+'*'+(X.porVir ? ' (faltam '+plural(X.porVir,'sorteio','sorteios')+')' : ''));
+  if (X.aRes) L.push('A resgatar: '+brl(X.aRes)+' · até '+fmtD(X.prazo));
+  if (X.resgatado) L.push('Já resgatado: '+brl(X.resgatado));
+  if (X.vencido) L.push('⚠️ Prazo vencido: '+brl(X.vencido));
+  return L.join('\n');
+}
+
+/* ---------- histórico mensal ---------- */
+const MESN = ['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
+// cada concurso já sorteado entra no mês do sorteio: o que foi apostado nele (valor do bilhete ÷ concursos) e o que ganhou
+function dadosMensal(){
+  const m = {};
+  for (const t of S.tickets) {
+    const n = t.fim - t.ini + 1;
+    for (let c = t.ini; c <= t.fim; c++) {
+      const r = S.res[key(t.mod,c)]; if (!r) continue;
+      const d = parseBR(r.data); if (!d) continue;
+      const k = d.getFullYear()+'-'+p2(d.getMonth()+1);
+      const o = m[k] ||= {k, ano:d.getFullYear(), mes:d.getMonth(), apostado:0, ganho:0, conc:0, premiados:0, mods:{}};
+      const tot = t.jogos.reduce((a,j) => a + conferir(t.mod, j, r).total, 0);
+      o.apostado += (+t.valor || 0) / n; o.ganho += tot; o.conc++; if (tot) o.premiados++;
+      o.mods[t.mod] = (o.mods[t.mod] || 0) + tot;
+    }
+  }
+  return Object.values(m).sort((a,b) => b.k.localeCompare(a.k));
+}
+function mensal(){
+  const ms = dadosMensal();
+  if (!ms.length) { openSheet('<h2 id="shT">Histórico mensal</h2><p class="status">Ainda não há concursos conferidos. Cadastre um bilhete e toque em Atualizar resultados.</p><div class="choices"><button class="btn" data-a="close">Fechar</button></div>'); return; }
+  const T = ms.reduce((a,o) => ({ap:a.ap+o.apostado, g:a.g+o.ganho}), {ap:0, g:0}), mx = Math.max(...ms.map(o => Math.max(o.apostado, o.ganho)), 1);
+  const sal = v => '<i style="font-style:normal;color:'+(v >= 0 ? '#2f9a5d' : '#c0392b')+'">'+(v >= 0 ? '+' : '−')+brl(Math.abs(v))+'</i>';
+  const rows = ms.map(o => {
+    const det = Object.entries(o.mods).filter(([,v]) => v).map(([k,v]) => MODS[k].nome+' '+brl(v)).join(' · ');
+    return '<tr class="'+(o.ganho ? 'w' : 'z')+'"><td>'+MESN[o.mes].replace(/^./, c => c.toUpperCase())+'/'+String(o.ano).slice(2)+
+      '<small>'+plural(o.conc,'concurso','concursos')+(o.premiados ? ', '+o.premiados+' com prêmio' : '')+'</small>'+(det ? '<small>'+esc(det)+'</small>' : '')+
+      '<div style="height:5px;background:var(--line);border-radius:3px;margin-top:4px;position:relative"><i style="position:absolute;left:0;top:0;bottom:0;width:'+Math.round(o.ganho/mx*100)+'%;background:#2f9a5d;border-radius:3px"></i></div></td>'+
+      '<td class="n">'+brl(o.apostado)+'</td><td class="n v">'+(o.ganho ? brl(o.ganho) : '—')+'</td><td class="n">'+sal(o.ganho - o.apostado)+'</td></tr>';
+  }).join('');
+  openSheet('<h2 id="shT">Histórico mensal</h2><p class="status">Pelo mês do sorteio. O apostado é o valor do bilhete dividido pelos concursos dele.</p>'+
+    '<div class="xres"><div class="big"><span>Ganho no total</span><b>'+brl(T.g)+'</b></div><div><span>Apostado</span><b>'+brl(T.ap)+'</b></div><div><span>Saldo</span><b>'+sal(T.g - T.ap)+'</b></div></div>'+
+    '<table class="ext"><thead><tr><th>Mês</th><th class="n">Apostado</th><th class="n">Ganho</th><th class="n">Saldo</th></tr></thead><tbody>'+rows+'</tbody></table>'+
+    '<div class="choices"><button class="btn wa" data-a="shareM">Enviar no WhatsApp</button><button class="btn" data-a="close">Fechar</button></div>');
+}
+function txtMensal(){
+  const ms = dadosMensal(), L = ['📅 *Bolão — histórico mensal*', ''];
+  let ap = 0, g = 0;
+  for (const o of ms) { ap += o.apostado; g += o.ganho;
+    L.push('*'+MESN[o.mes].replace(/^./, c => c.toUpperCase())+'/'+o.ano+'*: ganho '+brl(o.ganho)+' · apostado '+brl(o.apostado)+' · saldo '+(o.ganho - o.apostado >= 0 ? '+' : '−')+brl(Math.abs(o.ganho - o.apostado))); }
+  L.push(''); L.push('💰 *Total: ganho '+brl(g)+' · apostado '+brl(ap)+'*');
+  return L.join('\n');
 }
 
 /* ---------- compartilhar ---------- */
@@ -673,6 +785,11 @@ document.addEventListener('click', e => {
   else if (a === 'resg') { const ks = b.dataset.k.split(','), on = !ks.every(k => S.resg[k]); for (const k of ks) { if (on) S.resg[k] = Date.now(); else delete S.resg[k]; } save(); render(); }
   else if (a === 'edit') { const t = S.tickets.find(t => t.id === b.dataset.id); if (t) form({...t, jogos: t.jogos.map(j => ({...j}))}, t.id); }
   else if (a === 'renov') renovar(b.dataset.id);
+  else if (a === 'extr') extrato(b.dataset.id);
+  else if (a === 'mensal') mensal();
+  else if (a === 'shareM') compartilhar(txtMensal());
+  else if (a === 'shareX') { const t = S.tickets.find(t => t.id === b.dataset.id); if (t) compartilhar(txtExtrato(t)); }
+  else if (a === 'resgT') { const t = S.tickets.find(t => t.id === b.dataset.id); if (!t) return; for (const l of dadosExtrato(t).linhas) if (l.tot && l.st.startsWith('resgatar')) S.resg[t.id+':'+l.c] = Date.now(); save(); render(); extrato(t.id); }
   else if (a === 'renovN') {
     const t = S.tickets.find(t => t.id === b.dataset.id), q = +(b.dataset.n || $('#rnN').value);
     if (!t || !(q >= 1 && q <= 50)) { $('#rnSt').textContent = 'Informe de 1 a 50 concursos.'; return; }
@@ -698,7 +815,7 @@ $('#bkLoad').onclick = () => {
   catch(e) { setStatus('Esse texto não é uma cópia de segurança válida.'); }
 };
 $('#ver').textContent = 'Bolão · versão ' + VERSAO;
-window.__bolao = {juntar, interpretarQR, form, render, S: () => S};
+window.__bolao = {mensal, txtMensal, dadosMensal, extrato, txtExtrato, dadosExtrato, juntar, interpretarQR, form, render, S: () => S};
 
 render();
 if (S.tickets.length && (!Object.keys(S.latest).length || S.tickets.some(t => pendentes(t)))) atualizar();
