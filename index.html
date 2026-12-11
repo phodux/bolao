@@ -116,6 +116,9 @@ details.more summary{cursor:pointer;min-height:44px;display:flex;align-items:cen
 .ext small{display:block;font-size:12px;color:var(--mute)}.ext small.ok{color:#2f9a5d}.ext small.x{color:#c0392b}
 .xres{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0 4px}.xres div{border:1px solid var(--line);border-radius:10px;padding:8px 10px}
 .xres b{display:block;font-size:18px}.xres span{font-size:12px;color:var(--mute)}.xres .big{grid-column:1/-1;background:var(--band);color:var(--bandInk);border-color:var(--band)}.xres .big span{color:inherit;opacity:.8}
+.rnav{display:grid;gap:8px;margin:16px 0 8px}.rbt{display:grid;grid-template-columns:1fr auto 1fr;gap:8px}
+.rateio{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}.rateio td{padding:6px 4px;border-bottom:1px dashed var(--line)}.rateio td.n{text-align:right;white-space:nowrap}
+.rateio tr.z td{color:var(--mute)}.big1{font-size:22px;font-weight:800;margin:2px 0}
 .ver{text-align:center;font-size:12px;opacity:.55;margin:28px 0 96px}
 </style>
 </head>
@@ -131,6 +134,7 @@ details.more summary{cursor:pointer;min-height:44px;display:flex;align-items:cen
     <div class="tabs" role="tablist">
       <button role="tab" id="tConf" aria-selected="true">Conferência</button>
       <button role="tab" id="tBil" aria-selected="false">Bilhetes</button>
+      <button role="tab" id="tRes" aria-selected="false">Resultados</button>
     </div>
   </div>
 </header>
@@ -150,6 +154,15 @@ details.more summary{cursor:pointer;min-height:44px;display:flex;align-items:cen
       </div>
     </div>
     <div id="confList"></div>
+  </section>
+  <section id="vRes" hidden>
+    <div class="rnav">
+      <select class="i" id="rMod" aria-label="Modalidade"></select>
+      <div class="rbt"><button class="btn sm" id="rAnt" aria-label="Concurso anterior">‹ Anterior</button>
+        <button class="btn sm" id="rUlt">Último</button>
+        <button class="btn sm" id="rProx" aria-label="Próximo concurso">Próximo ›</button></div>
+    </div>
+    <div id="resBox"></div>
   </section>
   <section id="vBil" hidden>
     <div id="bilList"></div>
@@ -177,7 +190,7 @@ details.more summary{cursor:pointer;min-height:44px;display:flex;align-items:cen
 
 <script src="leitor.js"></script>
 <script>
-const VERSAO = '1.6 · 10/12/2026';
+const VERSAO = '1.7 · 11/12/2026';
 {
 /* ---------- modalidades ---------- */
 const MODS = {
@@ -356,8 +369,8 @@ function render(){
   $('#alerta').innerHTML = fim.length ? '<div class="note warn"><b>Bilhetes acabando</b><ul>'+fim.map(x => '<li>'+esc(x.t.nome || MODS[x.t.mod].nome)+': '+
     (x.r === 0 ? 'encerrado no concurso '+x.t.fim : 'falta'+(x.r>1?'m ':' ')+plural(x.r,'sorteio','sorteios')+' (último: '+x.t.fim+')')+'</li>').join('')+
     '</ul>Para jogar de novo, abra a aba Bilhetes e toque em <b>Renovar</b>.</div>' : '';
-  $('#vConf').hidden = aba !== 'conf'; $('#vBil').hidden = aba !== 'bil';
-  $('#tConf').setAttribute('aria-selected', aba === 'conf'); $('#tBil').setAttribute('aria-selected', aba === 'bil');
+  $('#vConf').hidden = aba !== 'conf'; $('#vBil').hidden = aba !== 'bil'; $('#vRes').hidden = aba !== 'res';
+  $('#tConf').setAttribute('aria-selected', aba === 'conf'); $('#tBil').setAttribute('aria-selected', aba === 'bil'); $('#tRes').setAttribute('aria-selected', aba === 'res');
   for (const b of document.querySelectorAll('#filt button')) b.setAttribute('aria-pressed', b.dataset.f === filtro);
   renderConf(R.gs); renderBil();
 }
@@ -470,6 +483,57 @@ function txtExtrato(t){
   if (X.aRes) L.push('A resgatar: '+brl(X.aRes)+' · até '+fmtD(X.prazo));
   if (X.resgatado) L.push('Já resgatado: '+brl(X.resgatado));
   if (X.vencido) L.push('⚠️ Prazo vencido: '+brl(X.vencido));
+  return L.join('\n');
+}
+
+/* ---------- últimos resultados ---------- */
+const rCache = {}; const rSel = {mod:'', n:0, ult:0, c:0}; let rPedido = 0;
+async function verResultado(mod, c){
+  mod = mod || S.rMod || (S.tickets[0] && S.tickets[0].mod) || 'megasena';
+  rSel.mod = mod; rSel.c = c || 0; $('#rMod').value = mod;
+  const M = MODS[mod], box = $('#resBox'), meu = ++rPedido;
+  const k = mod+':'+(c || 'ult'), fresco = rCache[k] && (c || Date.now() - rCache[k].em < 10*60*1000);
+  if (!fresco) box.innerHTML = '<p class="status"><span class="spin"></span> Buscando '+esc(M.nome)+(c ? ' '+c : '')+' na Caixa…</p>';
+  let d;
+  try { d = fresco ? rCache[k].d : await api(mod, c); }
+  catch(e) { if (meu === rPedido) box.innerHTML = '<div class="note warn">Não consegui buscar o resultado ('+esc(e.message || String(e))+'). Confira a internet e tente de novo.</div>'; return; }
+  if (meu !== rPedido) return;                                  // o usuário já pediu outro
+  rCache[k] = {d, em:Date.now()}; rCache[mod+':'+d.numero] = {d, em:Date.now()};
+  if (!c) { rSel.ult = d.numero; S.latest[mod] = {n:d.numero, prox:d.dataProximoConcurso, proxN:d.numeroConcursoProximo, em:Date.now()}; }
+  else if (!rSel.ult && S.latest[mod]) rSel.ult = S.latest[mod].n;
+  if (!S.res[key(mod,d.numero)] && d.listaDezenas && d.listaDezenas.length) { S.res[key(mod,d.numero)] = enxuto(d); save(); }
+  rSel.n = d.numero;
+  $('#rAnt').disabled = d.numero <= 1; $('#rProx').disabled = !rSel.ult || d.numero >= rSel.ult; $('#rUlt').disabled = d.numero === rSel.ult;
+  const r = enxuto(d), bolas = l => '<div class="balls">'+l.map(n => ball(n,'d')).join('')+'</div>';
+  const faixas = (d.listaRateioPremio || []).map(f => '<tr class="'+(f.numeroDeGanhadores ? '' : 'z')+'"><td>'+esc(f.descricaoFaixa)+'</td><td class="n">'+
+    (f.numeroDeGanhadores ? f.numeroDeGanhadores.toLocaleString('pt-BR')+(f.numeroDeGanhadores === 1 ? ' ganhador' : ' ganhadores') : 'ninguém')+'</td><td class="n">'+(f.valorPremio ? brl(f.valorPremio) : '—')+'</td></tr>').join('');
+  const meusJogos = S.tickets.filter(t => t.mod === mod && d.numero >= t.ini && d.numero <= t.fim);
+  const ganhoMeu = meusJogos.reduce((a,t) => a + t.jogos.reduce((b,j) => b + conferir(mod, j, r).total, 0), 0);
+  const local = [d.localSorteio, d.nomeMunicipioUFSorteio].filter(Boolean).map(x => String(x).trim()).join(' · ');
+  box.innerHTML = '<article class="card" style="--mc:'+M.cor+'"><div class="ch"><h3>'+esc(M.nome)+' '+d.numero+'</h3><span class="meta">'+esc(d.dataApuracao || '')+'</span>'+
+      (d.acumulado ? '<span class="tag">acumulou</span>' : '')+'</div>'+
+    '<div class="sec"><h4>'+(r.dez2.length ? 'Sorteadas — 1º sorteio' : 'Sorteadas')+'</h4>'+bolas(r.dez)+
+      (r.trevos.length ? '<h4 style="margin-top:8px">Trevos</h4><div class="balls">'+r.trevos.map(n => '<span class="b d t">'+n+'</span>').join('')+'</div>' : '')+
+      (r.esp && M.extra ? '<p class="status">'+esc(M.extra)+': <b>'+esc(r.esp)+'</b></p>' : '')+'</div>'+
+    (r.dez2.length ? '<div class="sec"><h4>2º sorteio</h4>'+bolas(r.dez2)+'</div>' : '')+
+    (meusJogos.length ? '<div class="sec"><h4>Seus bilhetes neste concurso</h4><p style="margin:0">'+plural(meusJogos.length,'bilhete','bilhetes')+' · '+(ganhoMeu ? '<b>'+brl(ganhoMeu)+'</b> em prêmios' : 'sem prêmio')+
+      ' <button class="btn sm" data-a="verConf" style="margin-left:6px">Ver conferência</button></p></div>' : '')+
+    (faixas ? '<div class="sec"><h4>Premiação</h4><table class="rateio">'+faixas+'</table></div>' : '')+
+    (d.numero === rSel.ult && d.dataProximoConcurso ? '<div class="sec"><h4>Próximo concurso'+(d.numeroConcursoProximo ? ' ('+d.numeroConcursoProximo+')' : '')+'</h4>'+
+      '<p class="status" style="margin:0">'+esc(d.dataProximoConcurso)+(d.valorEstimadoProximoConcurso ? ' · prêmio estimado' : '')+'</p>'+
+      (d.valorEstimadoProximoConcurso ? '<p class="big1">'+brl(d.valorEstimadoProximoConcurso)+'</p>' : '')+'</div>' : '')+
+    (local ? '<div class="sec"><p class="status" style="margin:0">Sorteio: '+esc(local)+'</p></div>' : '')+
+    '<div class="foot"><button class="btn wa sm" data-a="shareRes">Enviar no WhatsApp</button></div></article>';
+}
+function txtResultado(){
+  const e = rCache[rSel.mod+':'+rSel.n]; if (!e) return '';
+  const d = e.d, M = MODS[rSel.mod], r = enxuto(d), L = [];
+  L.push('🍀 *'+M.nome+' '+d.numero+'* — '+d.dataApuracao+(d.acumulado ? ' · ACUMULOU' : ''));
+  L.push('Sorteadas: '+r.dez.map(p2).join(' ')+(r.trevos.length ? ' | trevos '+r.trevos.join(' ') : ''));
+  if (r.dez2.length) L.push('2º sorteio: '+r.dez2.map(p2).join(' '));
+  if (r.esp && M.extra) L.push(M.extra+': '+r.esp);
+  for (const f of d.listaRateioPremio || []) L.push(f.descricaoFaixa+': '+(f.numeroDeGanhadores ? f.numeroDeGanhadores+' × '+brl(f.valorPremio) : 'ninguém'));
+  if (d.numero === rSel.ult && d.valorEstimadoProximoConcurso) L.push('', '➡️ Próximo ('+d.dataProximoConcurso+'): '+brl(d.valorEstimadoProximoConcurso));
   return L.join('\n');
 }
 
@@ -790,6 +854,8 @@ document.addEventListener('click', e => {
   else if (a === 'renov') renovar(b.dataset.id);
   else if (a === 'extr') extrato(b.dataset.id);
   else if (a === 'mensal') mensal();
+  else if (a === 'shareRes') compartilhar(txtResultado());
+  else if (a === 'verConf') { aba = 'conf'; render(); }
   else if (a === 'shareM') compartilhar(txtMensal());
   else if (a === 'shareX') { const t = S.tickets.find(t => t.id === b.dataset.id); if (t) compartilhar(txtExtrato(t)); }
   else if (a === 'resgT') { const t = S.tickets.find(t => t.id === b.dataset.id); if (!t) return; for (const l of dadosExtrato(t).linhas) if (l.tot && l.st.startsWith('resgatar')) S.resg[t.id+':'+l.c] = Date.now(); save(); render(); extrato(t.id); }
@@ -810,6 +876,12 @@ $('#novo').onclick = novo;
 $('#upd').onclick = atualizar;
 $('#tConf').onclick = () => { aba = 'conf'; render(); };
 $('#tBil').onclick = () => { aba = 'bil'; render(); };
+$('#tRes').onclick = () => { aba = 'res'; render(); verResultado(rSel.mod, rSel.c); };
+$('#rMod').innerHTML = Object.entries(MODS).map(([k,m]) => '<option value="'+k+'">'+m.nome+'</option>').join('');
+$('#rMod').onchange = e => { S.rMod = e.target.value; save(); verResultado(e.target.value); };
+$('#rUlt').onclick = () => verResultado(rSel.mod);
+$('#rAnt').onclick = () => rSel.n > 1 && verResultado(rSel.mod, rSel.n - 1);
+$('#rProx').onclick = () => rSel.ult && rSel.n < rSel.ult && verResultado(rSel.mod, rSel.n + 1);
 $('#filt').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { filtro = b.dataset.f; render(); } });
 $('#shareAll').onclick = () => compartilhar(txtResumo());
 $('#bkCopy').onclick = async () => { const t = JSON.stringify({tickets:S.tickets, resg:S.resg, proMap:S.proMap}); $('#bkTxt').value = t; try { await navigator.clipboard.writeText(t); $('#bkCopy').textContent = 'Copiado'; } catch(e) { $('#bkTxt').select(); } };
