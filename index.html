@@ -190,7 +190,7 @@ details.more summary{cursor:pointer;min-height:44px;display:flex;align-items:cen
 
 <script src="leitor.js"></script>
 <script>
-const VERSAO = '1.8 · 11/12/2026';
+const VERSAO = '1.9 · 11/12/2026';
 {
 /* ---------- modalidades ---------- */
 const MODS = {
@@ -656,7 +656,9 @@ function desenharCartao(c){
   };
   let y = P + 30;
   // cabeçalho
-  const tw = txt(corta(c.titulo, '800 54px '+SANS, XW - 260), X0, y + 56, '800 54px '+SANS, C.ink);
+  const lim = XW - (c.tag ? 260 : 0) - (c.sub ? 220 : 0); let fs = 54; g.font = '800 54px '+SANS;
+  while (fs > 38 && g.measureText(c.titulo).width > lim) { fs -= 2; g.font = '800 '+fs+'px '+SANS; }   // título longo: diminui antes de cortar
+  const tw = txt(corta(c.titulo, '800 '+fs+'px '+SANS, lim), X0, y + 56, '800 '+fs+'px '+SANS, C.ink);
   if (c.sub) txt(c.sub, X0 + tw + 22, y + 54, '500 36px '+SANS, C.mute);
   if (c.tag) { g.font = '800 30px '+SANS; const w = g.measureText(c.tag).width + 40, x = W - P - 34 - w;
     g.beginPath(); g.roundRect(x, y + 12, w, 56, 28); g.fillStyle = c.tagCor || '#e0a82e'; g.fill(); txt(c.tag, x + w/2, y + 51, '800 30px '+SANS, '#16211b', 'center'); }
@@ -678,9 +680,23 @@ function desenharCartao(c){
       }
       y = Math.max(y, yf) + 26;
     }
+    if (sec.kpis) {
+      const cw = (XW - 16) / 2; let i = 0;
+      for (const k of sec.kpis) {
+        const larga = k.grande, w = larga ? XW : cw, x = larga ? X0 : X0 + (i % 2) * (cw + 16), h = larga ? 128 : 112;
+        if (!larga && i % 2 === 0 && i) y += 112 + 16;
+        g.beginPath(); g.roundRect(x, y, w, h, 18);
+        if (larga) { g.fillStyle = '#124a34'; g.fill(); } else { g.lineWidth = 2; g.strokeStyle = C.line; g.stroke(); }
+        txt(k.rot, x + 22, y + 40, '500 28px '+SANS, larga ? '#d9e4dc' : C.mute);
+        txt(k.val, x + 22, y + (larga ? 102 : 88), '800 '+(larga ? 52 : 40)+'px '+SANS, larga ? '#f4f1e8' : (k.cor || C.ink));
+        if (larga) { y += h + 16; i = 0; } else i++;
+      }
+      if (i) y += 112 + 16;
+    }
     if (sec.linhas) for (const l of sec.linhas) {
-      const cor = l.z ? C.mute : C.ink;
-      txt(l[0], X0, y + 38, '500 34px '+SANS, cor); txt(l[1], X0 + XW*0.68, y + 38, '500 34px '+SANS, cor, 'right'); txt(l[2], X0 + XW, y + 38, '600 34px '+SANS, cor, 'right');
+      const cor = l.z ? C.mute : C.ink, n = l.length, pos = n === 4 ? [0, .52, .76, 1] : n === 3 ? [0, .68, 1] : [0, 1];
+      l.forEach((cel, i) => { const t = cel && cel.t != null ? cel.t : String(cel), cc = cel && cel.cor || cor;
+        txt(i ? t : corta(t, '500 34px '+SANS, XW * (pos[1] || 1) - (n > 2 ? 150 : 40)), X0 + XW * pos[i], y + 38, (i === n - 1 ? '700 ' : '500 ')+'34px '+SANS, cc, i ? 'right' : 'left'); });
       y += 58; g.save(); g.strokeStyle = C.line; g.lineWidth = 2; g.setLineDash([8, 7]); g.beginPath(); g.moveTo(X0, y - 8); g.lineTo(X0 + XW, y - 8); g.stroke(); g.restore();
     }
     if (sec.texto) { txt(sec.texto, X0, y + 36, '500 34px '+SANS, C.mute); y += 50; }
@@ -738,6 +754,41 @@ function cartaoConcurso(gr){
   const pr = addDays(parseBR(r.data), PRAZO);
   return {cor:M.cor, titulo:M.nome+' '+gr.conc, sub:r.data, tag: r.acum ? 'ACUMULOU' : '', secoes:secs,
     rodape: gr.total ? 'Ganhamos '+brl(gr.total)+' 🎉' : 'Nenhum prêmio desta vez', rodapeCor: gr.total ? '#1f8f5f' : '#5d675f', rodape2: gr.total ? 'Resgatar até '+fmtD(pr) : ''};
+}
+
+function cartaoResumo(){
+  const R = resumo(), secs = [], byMod = {};
+  const k = [{rot:'Ganho no total', val:brl(R.ganho), grande:true}, {rot: R.venc ? 'A resgatar · vence '+fmtD(R.venc).slice(0,5) : 'A resgatar', val:brl(R.aRes)}];
+  if (R.vencidos) k.push({rot:'Prazo vencido', val:brl(R.vencidos), cor:'#c0392b'});
+  k.push({rot:'Bilhetes valendo', val:String(S.tickets.filter(t => restam(t)).length)});
+  secs.push({kpis:k});
+  for (const g of R.gs) (byMod[g.mod] ||= []).push(g);
+  for (const [mod, gs] of Object.entries(byMod)) {
+    const tot = gs.reduce((a,g) => a+g.total, 0), win = gs.filter(g => g.total).reverse();
+    secs.push({h: MODS[mod].nome+' · '+plural(gs.length,'concurso conferido','concursos conferidos')+' · '+(tot ? brl(tot) : 'sem prêmio'),
+      linhas: win.slice(-12).map(g => ['Concurso '+g.conc, g.res.data.slice(0,5), {t:brl(g.total), cor:'#1f8f5f'}]),
+      texto: win.length > 12 ? '+ '+(win.length - 12)+' concursos premiados' : (win.length ? '' : 'Nenhum prêmio ainda')});
+  }
+  const ativos = S.tickets.filter(t => restam(t));
+  if (ativos.length) secs.push({h:'Bilhetes valendo', linhas: ativos.map(t => [t.nome || MODS[t.mod].nome, 'falta'+(restam(t) > 1 ? 'm ' : ' ')+restam(t), 'até '+t.fim])});
+  return {cor:'#124a34', titulo:'Resumo do bolão', sub:fmtD(today()), secoes:secs};
+}
+function cartaoMensal(){
+  const ms = dadosMensal(), T = ms.reduce((a,o) => ({ap:a.ap+o.apostado, g:a.g+o.ganho}), {ap:0, g:0});
+  const sal = v => ({t:(v >= 0 ? '+' : '−')+brl(Math.abs(v)), cor: v >= 0 ? '#1f8f5f' : '#c0392b'});
+  return {cor:'#124a34', titulo:'Histórico mensal', sub:fmtD(today()), secoes:[
+    {kpis:[{rot:'Ganho no total', val:brl(T.g), grande:true}, {rot:'Apostado', val:brl(T.ap)}, {rot:'Saldo', val:sal(T.g - T.ap).t, cor:sal(T.g - T.ap).cor}]},
+    {h:'Mês · apostado · ganho · saldo', linhas: ms.map(o => Object.assign([MESN[o.mes].replace(/^./, c => c.toUpperCase())+'/'+String(o.ano).slice(2), brl(o.apostado), brl(o.ganho), sal(o.ganho - o.apostado)], {z: !o.ganho}))}]};
+}
+function cartaoExtrato(t){
+  const M = MODS[t.mod], X = dadosExtrato(t);
+  const k = [{rot:'Ganho no bilhete'+(X.porVir ? ' até agora' : ''), val:brl(X.acum), grande:true}, {rot:'A resgatar', val:brl(X.aRes)}, {rot:'Já resgatado', val:brl(X.resgatado)}];
+  if (X.vencido) k.push({rot:'Prazo vencido', val:brl(X.vencido), cor:'#c0392b'});
+  k.push({rot:'Sorteios por vir', val:String(X.porVir)});
+  const ls = X.linhas.filter(l => l.r).map(l => Object.assign([String(l.c), l.r.data.slice(0,5), l.tot ? {t:brl(l.tot), cor:'#1f8f5f'} : '—', brl(l.acum)], {z: !l.tot}));
+  return {cor:M.cor, titulo:'Extrato — '+(t.nome || M.nome), sub:'', secoes:[{texto:M.nome+' · '+(t.ini === t.fim ? 'concurso '+t.ini : 'concursos '+t.ini+' a '+t.fim)+(t.valor ? ' · pago '+brl(t.valor) : '')}, {kpis:k},
+    {h:'Concurso · data · prêmio · acumulado', linhas:ls},
+    ...(X.aRes ? [{texto:'Resgatar tudo até '+fmtD(X.prazo)+' (prazo do concurso '+X.prazoC+')'}] : [])]};
 }
 
 /* ---------- folha (diálogo) ---------- */
@@ -965,8 +1016,8 @@ document.addEventListener('click', e => {
   else if (a === 'mensal') mensal();
   else if (a === 'shareRes') { const c = cartaoResultado(); if (c) compartilharImagem(c, txtResultado(), MODS[rSel.mod].nome+' '+rSel.n); }
   else if (a === 'verConf') { aba = 'conf'; render(); }
-  else if (a === 'shareM') compartilhar(txtMensal());
-  else if (a === 'shareX') { const t = S.tickets.find(t => t.id === b.dataset.id); if (t) compartilhar(txtExtrato(t)); }
+  else if (a === 'shareM') compartilharImagem(cartaoMensal(), txtMensal(), 'Histórico mensal');
+  else if (a === 'shareX') { const t = S.tickets.find(t => t.id === b.dataset.id); if (t) compartilharImagem(cartaoExtrato(t), txtExtrato(t), 'Extrato'); }
   else if (a === 'resgT') { const t = S.tickets.find(t => t.id === b.dataset.id); if (!t) return; for (const l of dadosExtrato(t).linhas) if (l.tot && l.st.startsWith('resgatar')) S.resg[t.id+':'+l.c] = Date.now(); save(); render(); extrato(t.id); }
   else if (a === 'renovN') {
     const t = S.tickets.find(t => t.id === b.dataset.id), q = +(b.dataset.n || $('#rnN').value);
@@ -992,14 +1043,14 @@ $('#rUlt').onclick = () => verResultado(rSel.mod);
 $('#rAnt').onclick = () => rSel.n > 1 && verResultado(rSel.mod, rSel.n - 1);
 $('#rProx').onclick = () => rSel.ult && rSel.n < rSel.ult && verResultado(rSel.mod, rSel.n + 1);
 $('#filt').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { filtro = b.dataset.f; render(); } });
-$('#shareAll').onclick = () => compartilhar(txtResumo());
+$('#shareAll').onclick = () => compartilharImagem(cartaoResumo(), txtResumo(), 'Resumo do bolão');
 $('#bkCopy').onclick = async () => { const t = JSON.stringify({tickets:S.tickets, resg:S.resg, proMap:S.proMap}); $('#bkTxt').value = t; try { await navigator.clipboard.writeText(t); $('#bkCopy').textContent = 'Copiado'; } catch(e) { $('#bkTxt').select(); } };
 $('#bkLoad').onclick = () => {
   try { const o = JSON.parse($('#bkTxt').value); if (!Array.isArray(o.tickets)) throw 0; S.tickets = o.tickets; S.resg = o.resg || {}; S.proMap = {...S.proMap, ...(o.proMap||{})}; save(); render(); atualizar(); setStatus('Bilhetes restaurados.'); }
   catch(e) { setStatus('Esse texto não é uma cópia de segurança válida.'); }
 };
 $('#ver').textContent = 'Bolão · versão ' + VERSAO;
-window.__bolao = {desenharCartao, cartaoConcurso, grupos, mensal, txtMensal, dadosMensal, extrato, txtExtrato, dadosExtrato, juntar, interpretarQR, form, render, S: () => S};
+window.__bolao = {cartaoResumo, cartaoMensal, cartaoExtrato, desenharCartao, cartaoConcurso, grupos, mensal, txtMensal, dadosMensal, extrato, txtExtrato, dadosExtrato, juntar, interpretarQR, form, render, S: () => S};
 
 render();
 if (S.tickets.length && (!Object.keys(S.latest).length || S.tickets.some(t => pendentes(t)))) atualizar();
