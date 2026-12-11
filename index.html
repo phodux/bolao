@@ -190,7 +190,7 @@ details.more summary{cursor:pointer;min-height:44px;display:flex;align-items:cen
 
 <script src="leitor.js"></script>
 <script>
-const VERSAO = '1.7 · 11/12/2026';
+const VERSAO = '1.8 · 11/12/2026';
 {
 /* ---------- modalidades ---------- */
 const MODS = {
@@ -631,6 +631,115 @@ function compartilhar(text){
   if (navigator.share) $('#shNat').onclick = () => navigator.share({text: $('#shTxt').value}).catch(() => {});
 }
 
+/* ---------- imagem para o WhatsApp ---------- */
+// desenha um cartão (mesmo visual do app, tema claro) num canvas: cartao = {cor, titulo, sub, tag, secoes, rodape}
+function desenharCartao(c){
+  const W = 1080, P = 44, X0 = P + 40, XW = W - 2*P - 80, BD = 78, BG = 10;
+  const cv = document.createElement('canvas'); cv.width = W; cv.height = 6000;
+  const g = cv.getContext('2d'), SANS = 'Archivo, system-ui, -apple-system, "Segoe UI", sans-serif', MONO = '"IBM Plex Mono", ui-monospace, Menlo, monospace';
+  const C = {bg:'#f4f1e8', paper:'#fffdf7', ink:'#16211b', mute:'#5d675f', line:'#d9d3c2'};
+  const txt = (t, x, y, f, cor, al) => { g.font = f; g.fillStyle = cor; g.textAlign = al || 'left'; g.textBaseline = 'alphabetic'; g.fillText(t, x, y); return g.measureText(t).width; };
+  const corta = (t, f, w) => { g.font = f; if (g.measureText(t).width <= w) return t; while (t.length > 1 && g.measureText(t+'…').width > w) t = t.slice(0, -1); return t+'…'; };
+  const tracejado = y => { g.save(); g.strokeStyle = C.line; g.lineWidth = 2; g.setLineDash([10, 8]); g.beginPath(); g.moveTo(P+2, y); g.lineTo(W-P-2, y); g.stroke(); g.restore(); };
+  const bola = (b, x, y, d) => {
+    const cor = c.cor, r = d/2, cx = x + r, cy = y + r;
+    g.beginPath(); if (b.t === 't') g.roundRect(x, y, d, d, 14); else g.arc(cx, cy, r - 1, 0, Math.PI*2);
+    if (b.t === 'o') { g.fillStyle = C.paper; g.fill(); g.lineWidth = 3; g.strokeStyle = C.line; g.stroke(); }
+    else { g.fillStyle = cor; g.fill(); }
+    g.font = '700 '+Math.round(d*0.42)+'px '+MONO; g.fillStyle = b.t === 'o' ? C.ink : '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillText(b.txt != null ? b.txt : p2(b.n), cx, cy + 2);
+  };
+  const bolas = (lista, x, w, y, d) => {               // quebra em linhas; devolve o y final
+    const por = Math.max(1, Math.floor((w + BG) / (d + BG)));
+    lista.forEach((b, i) => bola(b, x + (i % por) * (d + BG), y + Math.floor(i / por) * (d + BG), d));
+    return y + Math.ceil(lista.length / por) * (d + BG) - BG;
+  };
+  let y = P + 30;
+  // cabeçalho
+  const tw = txt(corta(c.titulo, '800 54px '+SANS, XW - 260), X0, y + 56, '800 54px '+SANS, C.ink);
+  if (c.sub) txt(c.sub, X0 + tw + 22, y + 54, '500 36px '+SANS, C.mute);
+  if (c.tag) { g.font = '800 30px '+SANS; const w = g.measureText(c.tag).width + 40, x = W - P - 34 - w;
+    g.beginPath(); g.roundRect(x, y + 12, w, 56, 28); g.fillStyle = c.tagCor || '#e0a82e'; g.fill(); txt(c.tag, x + w/2, y + 51, '800 30px '+SANS, '#16211b', 'center'); }
+  y += 104;
+  for (const sec of c.secoes) {
+    tracejado(y); y += 30;
+    if (sec.h) { txt(corta(sec.h, '600 34px '+SANS, XW), X0, y + 34, '600 34px '+SANS, C.mute); y += 56; }
+    if (sec.bolas) { y = bolas(sec.bolas, X0, XW, y, BD) + 18; }
+    if (sec.extra) { txt(sec.extra, X0, y + 36, '500 34px '+SANS, C.ink); y += 54; }
+    if (sec.jogos) for (const j of sec.jogos) {
+      txt(j.letra, X0, y + BD*0.66, '700 34px '+MONO, C.mute);
+      const yf = bolas(j.bolas, X0 + 54, XW - 54, y, 66);
+      if (j.dir) {                                          // acertos na mesma linha da última fileira, se couber
+        const f = (j.ganhou ? '800 ' : '600 ')+'32px '+SANS, cor = j.ganhou ? '#1f8f5f' : C.mute;
+        const por = Math.max(1, Math.floor((XW - 54 + BG) / (66 + BG))), resto = j.bolas.length % por || por;
+        g.font = f; const livre = XW - 54 - resto * (66 + BG);
+        if (g.measureText(j.dir).width + 24 <= livre) txt(j.dir, X0 + XW, yf - 20, f, cor, 'right');
+        else { txt(j.dir, X0 + XW, yf + 44, f, cor, 'right'); y = yf + 50; }
+      }
+      y = Math.max(y, yf) + 26;
+    }
+    if (sec.linhas) for (const l of sec.linhas) {
+      const cor = l.z ? C.mute : C.ink;
+      txt(l[0], X0, y + 38, '500 34px '+SANS, cor); txt(l[1], X0 + XW*0.68, y + 38, '500 34px '+SANS, cor, 'right'); txt(l[2], X0 + XW, y + 38, '600 34px '+SANS, cor, 'right');
+      y += 58; g.save(); g.strokeStyle = C.line; g.lineWidth = 2; g.setLineDash([8, 7]); g.beginPath(); g.moveTo(X0, y - 8); g.lineTo(X0 + XW, y - 8); g.stroke(); g.restore();
+    }
+    if (sec.texto) { txt(sec.texto, X0, y + 36, '500 34px '+SANS, C.mute); y += 50; }
+    if (sec.grande) { txt(sec.grande, X0, y + 60, '800 64px '+SANS, C.ink); y += 80; }
+    y += 14;
+  }
+  if (c.rodape) { tracejado(y); y += 30; txt(c.rodape, X0, y + 46, '800 44px '+SANS, c.rodapeCor || C.ink); y += 70; if (c.rodape2) { txt(c.rodape2, X0, y + 30, '500 32px '+SANS, C.mute); y += 46; } }
+  y += 26;
+  // cartão: fundo, borda e faixa de cor (desenhados por baixo)
+  const H = y + P;
+  const out = document.createElement('canvas'); out.width = W; out.height = H + 56;
+  const o = out.getContext('2d'); o.fillStyle = C.bg; o.fillRect(0, 0, W, H + 56);
+  o.beginPath(); o.roundRect(P, P, W - 2*P, H - 2*P + 10, 34); o.fillStyle = C.paper; o.fill(); o.lineWidth = 3; o.strokeStyle = C.line; o.stroke();
+  o.save(); o.clip(); o.drawImage(cv, 0, 0); o.fillStyle = c.cor; o.fillRect(P, P, 14, H); o.restore();
+  o.beginPath(); o.roundRect(P, P, W - 2*P, H - 2*P + 10, 34); o.lineWidth = 3; o.strokeStyle = C.line; o.stroke();
+  o.font = '500 28px '+SANS; o.fillStyle = C.mute; o.textAlign = 'center'; o.fillText('Bolão · phodux.github.io/bolao', W/2, H + 30);
+  return out;
+}
+// mostra a imagem e envia pela folha de compartilhar do celular (WhatsApp aparece na lista)
+function compartilharImagem(cartao, texto, nome){
+  const cv = desenharCartao(cartao);
+  cv.toBlob(blob => {
+    if (!blob) return compartilhar(texto);
+    const file = new File([blob], nome + '.png', {type:'image/png'}), url = URL.createObjectURL(blob);
+    const podeArquivo = !!(navigator.canShare && navigator.canShare({files:[file]}));
+    openSheet('<h2 id="shT">Enviar no WhatsApp</h2><img src="'+url+'" alt="Imagem do resultado" style="width:100%;border-radius:12px;border:1px solid var(--line)">'+
+      (podeArquivo ? '' : '<p class="status">Este navegador não envia imagens direto. Baixe a imagem e anexe no WhatsApp.</p>')+
+      '<div class="choices" style="margin-top:12px">'+(podeArquivo ? '<button class="btn wa" id="imgEnv">Enviar imagem</button>' : '<a class="btn wa" href="'+url+'" download="'+esc(nome)+'.png">Baixar imagem</a>')+
+      '<button class="btn" id="imgTxt">Enviar como texto</button><button class="btn" data-a="close">Fechar</button></div>');
+    if (podeArquivo) $('#imgEnv').onclick = () => navigator.share({files:[file], title:nome}).catch(() => {});
+    $('#imgTxt').onclick = () => compartilhar(texto);
+  }, 'image/png');
+}
+function cartaoResultado(){
+  const e = rCache[rSel.mod+':'+rSel.n]; if (!e) return null;
+  const d = e.d, M = MODS[rSel.mod], r = enxuto(d), secs = [];
+  secs.push({h: r.dez2.length ? 'Sorteadas — 1º sorteio' : 'Sorteadas', bolas: r.dez.map(n => ({n, t:'d'})).concat(r.trevos.map(n => ({n, t:'t', txt:String(n)}))),
+    extra: r.esp && M.extra ? M.extra+': '+r.esp : ''});
+  if (r.dez2.length) secs.push({h:'2º sorteio', bolas: r.dez2.map(n => ({n, t:'d'}))});
+  const fx = (d.listaRateioPremio || []).map(f => Object.assign([f.descricaoFaixa, f.numeroDeGanhadores ? f.numeroDeGanhadores.toLocaleString('pt-BR')+(f.numeroDeGanhadores === 1 ? ' ganhador' : ' ganhadores') : 'ninguém', f.valorPremio ? brl(f.valorPremio) : '—'], {z: !f.numeroDeGanhadores}));
+  if (fx.length) secs.push({h:'Premiação', linhas: fx});
+  if (d.numero === rSel.ult && d.valorEstimadoProximoConcurso) secs.push({h:'Próximo concurso'+(d.numeroConcursoProximo ? ' ('+d.numeroConcursoProximo+')' : '')+' · '+(d.dataProximoConcurso || ''), grande: brl(d.valorEstimadoProximoConcurso)});
+  return {cor:M.cor, titulo:M.nome+' '+d.numero, sub:d.dataApuracao, tag: d.acumulado ? 'ACUMULOU' : '', secoes:secs};
+}
+function cartaoConcurso(gr){
+  const M = MODS[gr.mod], r = gr.res, secs = [];
+  secs.push({h: r.dez2.length ? 'Sorteadas — 1º sorteio' : 'Sorteadas', bolas: r.dez.map(n => ({n, t:'d'})).concat((r.trevos||[]).map(n => ({n, t:'t', txt:String(n)}))), extra: r.esp && M.extra ? M.extra+': '+r.esp : ''});
+  if (r.dez2.length) secs.push({h:'2º sorteio', bolas: r.dez2.map(n => ({n, t:'d'}))});
+  for (const it of gr.itens) secs.push({h: it.t.nome || 'Bilhete', jogos: it.jogos.map((x, i) => {
+    const hs = new Set(x.r.draws.flatMap(d => d.hits)), th = new Set(x.r.tHits);
+    return {letra:String.fromCharCode(65+i), ganhou: x.r.total > 0,
+      bolas: x.j.nums.map(n => ({n, t: hs.has(n) ? 'd' : 'o'})).concat((x.j.trevos||[]).map(n => ({n, t: th.has(n) ? 't' : 'o', txt:String(n)}))),
+      dir: x.r.draws.map(d => d.h).join(' / ')+' acertos'+(x.r.total ? ' · '+brl(x.r.total) : '')};
+  })});
+  const pr = addDays(parseBR(r.data), PRAZO);
+  return {cor:M.cor, titulo:M.nome+' '+gr.conc, sub:r.data, tag: r.acum ? 'ACUMULOU' : '', secoes:secs,
+    rodape: gr.total ? 'Ganhamos '+brl(gr.total)+' 🎉' : 'Nenhum prêmio desta vez', rodapeCor: gr.total ? '#1f8f5f' : '#5d675f', rodape2: gr.total ? 'Resgatar até '+fmtD(pr) : ''};
+}
+
 /* ---------- folha (diálogo) ---------- */
 function openSheet(h){ $('#sheet').innerHTML = h; $('#ov').classList.add('on'); document.body.style.overflow = 'hidden'; }
 function closeSheet(){ $('#ov').classList.remove('on'); document.body.style.overflow = ''; if (thumbURL) { URL.revokeObjectURL(thumbURL); thumbURL = null; } }
@@ -848,13 +957,13 @@ document.addEventListener('click', e => {
   else if (a === 'cam') $('#fCam').click();
   else if (a === 'gal') $('#fGal').click();
   else if (a === 'manual') form({titulo:'Digitar bilhete', mod:'', jogos:[]});
-  else if (a === 'shareC') { const g = grupos().find(g => key(g.mod,g.conc) === b.dataset.k); if (g) compartilhar(txtConcurso(g)); }
+  else if (a === 'shareC') { const g = grupos().find(g => key(g.mod,g.conc) === b.dataset.k); if (g) compartilharImagem(cartaoConcurso(g), txtConcurso(g), MODS[g.mod].nome+' '+g.conc); }
   else if (a === 'resg') { const ks = b.dataset.k.split(','), on = !ks.every(k => S.resg[k]); for (const k of ks) { if (on) S.resg[k] = Date.now(); else delete S.resg[k]; } save(); render(); }
   else if (a === 'edit') { const t = S.tickets.find(t => t.id === b.dataset.id); if (t) form({...t, jogos: t.jogos.map(j => ({...j}))}, t.id); }
   else if (a === 'renov') renovar(b.dataset.id);
   else if (a === 'extr') extrato(b.dataset.id);
   else if (a === 'mensal') mensal();
-  else if (a === 'shareRes') compartilhar(txtResultado());
+  else if (a === 'shareRes') { const c = cartaoResultado(); if (c) compartilharImagem(c, txtResultado(), MODS[rSel.mod].nome+' '+rSel.n); }
   else if (a === 'verConf') { aba = 'conf'; render(); }
   else if (a === 'shareM') compartilhar(txtMensal());
   else if (a === 'shareX') { const t = S.tickets.find(t => t.id === b.dataset.id); if (t) compartilhar(txtExtrato(t)); }
@@ -890,7 +999,7 @@ $('#bkLoad').onclick = () => {
   catch(e) { setStatus('Esse texto não é uma cópia de segurança válida.'); }
 };
 $('#ver').textContent = 'Bolão · versão ' + VERSAO;
-window.__bolao = {mensal, txtMensal, dadosMensal, extrato, txtExtrato, dadosExtrato, juntar, interpretarQR, form, render, S: () => S};
+window.__bolao = {desenharCartao, cartaoConcurso, grupos, mensal, txtMensal, dadosMensal, extrato, txtExtrato, dadosExtrato, juntar, interpretarQR, form, render, S: () => S};
 
 render();
 if (S.tickets.length && (!Object.keys(S.latest).length || S.tickets.some(t => pendentes(t)))) atualizar();
